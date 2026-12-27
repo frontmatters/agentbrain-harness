@@ -153,12 +153,18 @@ function bwrapGitArgs(layout: WorkspaceGitLayout, workspace: string): string[] {
  *   (the host path is not visible there otherwise).
  *
  * bwrap can only mount over existing paths, so other absent paths are skipped.
+ *
+ * `--unshare-user-try` gives the sandbox a user namespace where the host
+ * allows one and continues without it where it does not. Run as root without
+ * CAP_SYS_ADMIN (the usual container), bwrap otherwise assumes privilege and
+ * fails to create its mount and PID namespaces; a setuid bwrap on a host
+ * without unprivileged user namespaces keeps working as before.
  * @param policy - file-effect policy to express as bwrap mounts.
  * @param options - deny-list environment/home overrides (tests).
  * @returns profile arguments before the trailing separator and command argv.
  */
 export function bwrapProfileArgs(policy: SandboxPolicy, options: DenyPathOptions = {}): string[] {
-  const args = ['--ro-bind', '/', '/', '--dev', '/dev', '--unshare-pid', '--proc', '/proc', '--die-with-parent']
+  const args = ['--ro-bind', '/', '/', '--dev', '/dev', '--unshare-pid', '--unshare-user-try', '--proc', '/proc', '--die-with-parent']
   const workspace = canonicalPathDeep(policy.workspaceRoot)
   // Local-daemon sockets: the per-user runtime dir (systemd user bus, keyring
   // and agent sockets) is replaced by an empty tmpfs. bwrap cannot create a

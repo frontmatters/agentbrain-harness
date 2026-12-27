@@ -1,7 +1,7 @@
 {
   "name": "@agentbrain-harness/cmdline",
   "description": "Immutable command-line handoff from a abh launcher to any app plugin that injects cmdlineArgs",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "publishConfig": {
     "access": "public"
   },

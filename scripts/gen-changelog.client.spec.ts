@@ -30,9 +30,11 @@ describe('generated What\'s new files', () => {
   it('names every shipped release in both files, newest first', () => {
     const [changelog, notices] = render()
     const content = changelog!.content
-    expect(content.indexOf('## 0.1.2 (2026-12-27)')).toBeGreaterThan(-1)
+    expect(content.indexOf('## 0.1.3 (2026-12-27)')).toBeGreaterThan(-1)
+    expect(content.indexOf('## 0.1.3 (2026-12-27)')).toBeLessThan(content.indexOf('## 0.1.2 (2026-12-27)'))
     expect(content.indexOf('## 0.1.2 (2026-12-27)')).toBeLessThan(content.indexOf('## 0.1.1 (2026-12-08)'))
     expect(JSON.parse(notices!.content)).toEqual({
+      '0.1.3': 'abh 0.1.3: 1 security fix, 1 change, 1 bug fix, see What\'s new in abh web',
       '0.1.2': 'abh 0.1.2: 2 security fixes, 1 change, see What\'s new in abh web',
       '0.1.1': 'abh 0.1.1: 13 security fixes, 4 changes, 7 bug fixes, see What\'s new in abh web',
     })

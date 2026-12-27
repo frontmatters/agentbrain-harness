@@ -1,7 +1,7 @@
 {
   "name": "@agentbrain-harness/e2b",
   "description": "Shared E2B sandbox lifecycle for agentBrain Harness provider adapters",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "publishConfig": {
     "access": "public"
   },

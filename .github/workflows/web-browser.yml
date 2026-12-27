@@ -32,7 +32,12 @@ env:
 
 jobs:
   web-browser:
+    # The job runs commands under the Linux sandbox (bubblewrap), which needs a
+    # user namespace and a fresh /proc mount. GitHub's hosted runners allow
+    # both; act_runner job containers cannot (act_runner does not pass
+    # systempaths=unconfined), so the job runs on GitHub only.
     runs-on: ubuntu-latest
+    if: github.server_url == 'https://github.com'
     name: web browser snapshots (offline)
     timeout-minutes: 45
     steps:
@@ -52,6 +57,11 @@ jobs:
 
       - name: Install Playwright Chromium and hosted dependencies
         run: pnpm --filter @agentbrain-harness/web-frontend exec playwright install --with-deps chromium
+
+      # Scenarios that run bash need a working Linux sandbox; the step installs
+      # the pinned bubblewrap and fails when the runner cannot use it.
+      - name: Prepare bubblewrap (unrestrict userns)
+        run: bash scripts/prepare-ci-bubblewrap.sh
 
       - name: Build
         run: pnpm run build

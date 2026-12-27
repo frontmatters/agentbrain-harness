@@ -1,7 +1,7 @@
 {
   "name": "@agentbrain-harness/spill-local",
   "description": "Local-filesystem implementation of the agentBrain Harness spill storage seam (private session-scoped files)",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "publishConfig": {
     "access": "public"
   },

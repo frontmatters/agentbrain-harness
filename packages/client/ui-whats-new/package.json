@@ -1,7 +1,7 @@
 {
   "name": "@agentbrain-harness/client-ui-whats-new",
   "description": "What's new: the release list as one source for the web dialog with its sidebar unread dot, the CLI update line, and CHANGELOG.md",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "publishConfig": {
     "access": "public"
   },

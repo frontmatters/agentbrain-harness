@@ -77,11 +77,24 @@ function registryState(name: string, version: string): RegistryState {
     if (output.includes('E404') || output.includes('404 Not Found')) return { kind: 'absent' }
     throw new Error(`npm view ${name}@${version} failed:\n${output}`)
   }
-  const parsed: unknown = JSON.parse(result.stdout)
-  if (typeof parsed !== 'string' || parsed === '') {
+  return { kind: 'present', integrity: integrityFromView(result.stdout, name, version) }
+}
+
+/**
+ * The integrity in `npm view <name>@<version> dist.integrity --json` output.
+ * npm 11 prints the string; npm 12 prints a one-element array.
+ * @param stdout - the command's standard output.
+ * @param name - package name, for the error.
+ * @param version - package version, for the error.
+ * @returns The subresource integrity string.
+ */
+export function integrityFromView(stdout: string, name: string, version: string): string {
+  const parsed: unknown = JSON.parse(stdout)
+  const value: unknown = Array.isArray(parsed) && parsed.length === 1 ? parsed[0] : parsed
+  if (typeof value !== 'string' || value === '') {
     throw new Error(`registry reported no dist.integrity for ${name}@${version}`)
   }
-  return { kind: 'present', integrity: parsed }
+  return value
 }
 
 /**

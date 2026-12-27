@@ -251,6 +251,24 @@ describe('E2B e2e workflow', () => {
   })
 })
 
+describe('sandbox lanes', () => {
+  it('run on GitHub hosted runners only, where bubblewrap can confine', () => {
+    for (const [path, job] of [['.github/workflows/e2e.yml', 'e2e'], ['.github/workflows/web-browser.yml', 'web-browser']] as const) {
+      const definition = workflowJob(loadWorkflow(path), job)
+      expect(definition['runs-on'], path).toBe('ubuntu-latest')
+      expect(String(definition.if), path).toContain("github.server_url == 'https://github.com'")
+    }
+  })
+
+  it('prepare bubblewrap before anything runs a sandboxed command', () => {
+    for (const [path, job] of [['.github/workflows/e2e.yml', 'e2e'], ['.github/workflows/web-browser.yml', 'web-browser']] as const) {
+      const steps = workflowJob(loadWorkflow(path), job).steps
+      if (!Array.isArray(steps)) throw new TypeError(`${path} must define steps`)
+      expect(steps.filter(isRecord).some(step => step.run === 'bash scripts/prepare-ci-bubblewrap.sh'), path).toBe(true)
+    }
+  })
+})
+
 describe('DeepSeek e2e workflow', () => {
   it('prepares bubblewrap from the pinned payload without a package transaction', () => {
     const workflow = loadWorkflow('.github/workflows/e2e.yml')

@@ -1,7 +1,7 @@
 {
   "name": "@agentbrain-harness/provider-overlay",
   "description": "Default display metadata for account-login providers, shipped as data",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "publishConfig": {
     "access": "public"
   },

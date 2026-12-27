@@ -69,13 +69,15 @@ describe('ui-whats-new apply', () => {
     // Per release, newest first: one heading per kind, in the CHANGELOG order, each over its own list.
     const groups = within(dialog).getAllByRole('heading', { level: 4 })
     expect(groups.map(heading => heading.textContent)).toEqual([
+      en['kind.security'], en['kind.changed'], en['kind.fix'],
       en['kind.security'], en['kind.changed'],
       en['kind.security'], en['kind.changed'], en['kind.fix'],
     ])
     const lists = within(dialog).getAllByRole('list')
-    expect(lists.map(list => within(list).getAllByRole('listitem').length)).toEqual([2, 1, 13, 4, 7])
-    expect(within(lists[1]!).getByText(en['item.katexClasses'])).toBeTruthy()
-    expect(within(lists[3]!).getByText(en['item.projectEnv'])).toBeTruthy()
+    expect(lists.map(list => within(list).getAllByRole('listitem').length)).toEqual([1, 1, 1, 2, 1, 13, 4, 7])
+    expect(within(lists[2]!).getByText(en['item.bwrapRoot'])).toBeTruthy()
+    expect(within(lists[4]!).getByText(en['item.katexClasses'])).toBeTruthy()
+    expect(within(lists[6]!).getByText(en['item.projectEnv'])).toBeTruthy()
     expect(within(dialog).getByText(en['release.2026-12-security-audit.note'])).toBeTruthy()
     expect(dot()).toBeNull()
     expect(b.settings.set).toHaveBeenCalledExactlyOnceWith('seen', NEWEST)
@@ -160,7 +162,11 @@ describe('ui-whats-new apply', () => {
     expect(within(dialog).getByText(/^Versie 0\.1\.1/)).toBeTruthy()
     expect(within(dialog).getAllByRole('button', { name: commonNl.close })).toHaveLength(2)
     expect(within(dialog).getAllByRole('heading', { level: 4 }).map(heading => heading.textContent))
-      .toEqual([nl['kind.security'], nl['kind.changed'], nl['kind.security'], nl['kind.changed'], nl['kind.fix']])
+      .toEqual([
+        nl['kind.security'], nl['kind.changed'], nl['kind.fix'],
+        nl['kind.security'], nl['kind.changed'],
+        nl['kind.security'], nl['kind.changed'], nl['kind.fix'],
+      ])
 
     await act(async () => { b.locale.setLocale('en') })
     expect(within(dialog).getByText(en['item.corruptSession'])).toBeTruthy()

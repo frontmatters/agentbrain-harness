@@ -5,6 +5,24 @@
 
 User-visible changes per release, newest first. The What's new dialog in the web UI shows the same entries in your language.
 
+## 0.1.3 (2026-12-27)
+
+The sandbox as root in a container
+
+A small release: the Linux sandbox now also works when abh runs as root, and every package is published from CI again.
+
+### Security
+
+- Every package of this version is published from GitHub Actions with a provenance statement. In 0.1.2 the last 51 packages were published by hand and had none.
+
+### Changed
+
+- Running as root with full privileges, confined commands now also run in a user namespace where the host allows one. They can no longer change files owned by other users; read-only folders and masked secrets are unchanged.
+
+### Fixes
+
+- On Linux, abh running as root in a container (without CAP\_SYS\_ADMIN) refused every command with "no sandbox backend is usable". The sandbox now creates its own user namespace where the host allows one, so commands run confined there too.
+
 ## 0.1.2 (2026-12-27)
 
 Dependencies without known advisories

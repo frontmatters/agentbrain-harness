@@ -91,12 +91,12 @@ function readDenyForm(options: DenyPathOptions): string {
 
 describe('profile dialects', () => {
   it('bwrap read-only: whole tree read-only with fresh /dev and private PID-scoped /proc, no writable mounts', () => {
-    expect(bwrapProfileArgs(RO, NO_SECRETS)).toEqual(['--ro-bind', '/', '/', '--dev', '/dev', '--unshare-pid', '--proc', '/proc', '--die-with-parent'])
+    expect(bwrapProfileArgs(RO, NO_SECRETS)).toEqual(['--ro-bind', '/', '/', '--dev', '/dev', '--unshare-pid', '--unshare-user-try', '--proc', '/proc', '--die-with-parent'])
   })
 
   it('bwrap workspace-write: adds an ephemeral /tmp and rebinds the workspace root', () => {
     expect(bwrapProfileArgs(WW, NO_SECRETS)).toEqual([
-      '--ro-bind', '/', '/', '--dev', '/dev', '--unshare-pid', '--proc', '/proc', '--die-with-parent',
+      '--ro-bind', '/', '/', '--dev', '/dev', '--unshare-pid', '--unshare-user-try', '--proc', '/proc', '--die-with-parent',
       '--tmpfs', '/tmp', '--bind', '/ws', '/ws',
     ])
   })
@@ -200,6 +200,8 @@ describe('deny lists in the profile dialects', () => {
     expect(args).not.toContain(join(home, '.aws'))
     // The PID namespace stays (commit 323b7ea59b).
     expect(args).toContain('--unshare-pid')
+    // A user namespace where the host allows one, so root without CAP_SYS_ADMIN (a container) can confine too.
+    expect(args).toContain('--unshare-user-try')
   })
 
   it('bwrap workspace-write: masks a missing hooks dir with a read-only tmpfs, re-binds parked hooks, submodule config and every staged credentials copy (W3, W5, R12)', () => {

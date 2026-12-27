@@ -53,13 +53,18 @@ env:
 
 jobs:
   e2e:
+    # The job runs commands under the Linux sandbox (bubblewrap), which needs a
+    # user namespace and a fresh /proc mount. GitHub's hosted runners allow
+    # both; act_runner job containers cannot (act_runner does not pass
+    # systempaths=unconfined), so the job runs on GitHub only.
     runs-on: ubuntu-latest
     name: e2e
     # Run on every trusted event. Skip untrusted PRs (forks + Dependabot) where
     # the secret is withheld — they would otherwise hard-fail the preflight.
     if: >-
-      github.event_name != 'pull_request'
-      || !(github.event.pull_request.head.repo.fork || github.event.pull_request.user.login == 'dependabot[bot]')
+      github.server_url == 'https://github.com'
+      && (github.event_name != 'pull_request'
+      || !(github.event.pull_request.head.repo.fork || github.event.pull_request.user.login == 'dependabot[bot]'))
     # Bounded file parallelism (ABH_E2E_MAX_WORKERS), 120s/test, retry 2. 45m
     # still bounds retry storms against a slow API while the happy path fans out.
     timeout-minutes: 45

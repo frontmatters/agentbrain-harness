@@ -1,7 +1,7 @@
 {
   "name": "@agentbrain-harness/sdk-jsonrpc-server",
   "description": "Stdio JSON-RPC server plugin for out-of-process agentBrain Harness SDK clients",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "publishConfig": {
     "access": "public"
   },

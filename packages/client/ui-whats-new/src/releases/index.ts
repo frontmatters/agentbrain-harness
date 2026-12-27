@@ -7,6 +7,7 @@
  */
 
 import { dependencyAdvisories202612 } from './2026-12-dependency-advisories.ts'
+import { sandboxRoot202612 } from './2026-12-sandbox-root.ts'
 import { securityAudit202612 } from './2026-12-security-audit.ts'
 import type { WhatsNewRelease } from './types.ts'
 
@@ -14,6 +15,7 @@ export type { WhatsNewItem, WhatsNewKind, WhatsNewRelease } from './types.ts'
 
 /** Every release, newest first. */
 export const RELEASES: readonly WhatsNewRelease[] = [
+  sandboxRoot202612,
   dependencyAdvisories202612,
   securityAudit202612,
 ]

@@ -1,7 +1,7 @@
 {
   "name": "@agentbrain-harness/terminal-bash",
   "description": "Persistent shell PTY backend over the agentBrain Harness subprocess terminal primitive",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "publishConfig": {
     "access": "public"
   },
