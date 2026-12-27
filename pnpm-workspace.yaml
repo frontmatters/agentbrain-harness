@@ -27,6 +27,23 @@ linkWorkspacePackages: true
 overrides:
   '@agentbrain-harness/cosmokit': 'link:vendor/cosmokit'
   '@agentbrain-harness/schemastery': 'link:vendor/schemastery'
+  # Security floors for transitive pins (audit 2026-12-05). fast-xml-parser is
+  # pinned exactly to 5.7.3 inside the AWS SDK closure that pi-ai ships;
+  # zod 4.4.3 survives as a peer of @agentclientprotocol/sdk and openai.
+  # Both fixes stay within the same major version.
+  'fast-xml-parser@<5.12.1': '^5.12.1'
+  'zod@<4.6.6': '^4.6.6'
+  # Second round (Trivy, 2026-12-09): HIGH advisories with a fix in the same
+  # major.
+  'brace-expansion@>=5 <5.0.11': '^5.0.11'
+  'nanoid@>=3 <3.3.18': '^3.3.18'
+  'postcss@<8.5.18': '^8.5.18'
+  'source-map-js@<1.2.2': '^1.2.2'
+  # Third round (2026-12-27): micromark-extension-math still asks for
+  # katex ^0.16 (fix in 0.18.2). The harness uses only its syntax extension,
+  # never its HTML renderer, so its katex is never called; this keeps a single
+  # katex, the one client-ui-primitives renders with.
+  'micromark-extension-math>katex': '^0.18.11'
 
 peerDependencyRules:
   allowedVersions:
@@ -53,6 +70,59 @@ allowBuilds:
   # The Python runtime deploy includes the reviewed workspace postinstall that
   # restores the executable bit on node-pty's macOS spawn helper.
   '@agentbrain-harness/subprocess-local@file:packages/subprocess/subprocess-local': true
+
+# Supply-chain floors, explicit rather than left to the defaults of whichever
+# pnpm version installs (security audit 2026-12, decision 6). A version must be
+# a day old before it resolves: hijacked releases are usually caught and
+# pulled within hours. A security fix that cannot wait goes on the exclude
+# list below for that one version. trustPolicy fails a package whose
+# publication evidence drops (for example from provenance to none);
+# blockExoticSubdeps refuses git and tarball URLs below the direct dependencies.
+# nosemgrep: package_managers.pnpm.pnpm-missing-minimum-release-age.pnpm-minimum-release-age -- one day is the owner's choice (decision 6), not the rule's seven
+minimumReleaseAge: 1440
+trustPolicy: no-downgrade
+blockExoticSubdeps: true
+
+# Accepted pnpm audit advisories (2026-12-27). All are in development-only
+# installs whose latest parent still requires the vulnerable range; none
+# ships. pnpm matches by advisory id, not by path, so a production copy
+# with the same id is still caught by Trivy (security.yml) and the
+# production-only OSV check. Remove an entry when its reason stops being true.
+auditConfig:
+  ignoreGhsas:
+    # vite 5.4.21 and esbuild 0.21.5, through vitepress 1.6.4 (website). The
+    # fixes need vite 6+, which only vitepress 2 (alpha) accepts. Every id is
+    # a dev-server issue; the website dev and preview servers bind 127.0.0.1
+    # and the published site is the static build. Recheck at vitepress 2.0.
+    - GHSA-p4f5-76q4-ffq7
+    - GHSA-587h-7wmj-h5pm
+    - GHSA-4w7w-66w2-5vf9
+    - GHSA-698v-4r3x-3vcv
+    - GHSA-9jrq-w75r-8gcw
+    - GHSA-fx2h-pf6j-xcff
+    - GHSA-r825-w8mm-5pxw
+    - GHSA-rq7h-c2jc-7f22
+    - GHSA-v6wh-96g9-6wx3
+    - GHSA-67mh-4wv8-2f99
+    # glob 13 and minimatch 10, through @modelcontextprotocol/server-filesystem
+    # 2026.8.31, which requires glob ^13 and minimatch ^10. It runs only as
+    # the mcp-client e2e fixture server, over patterns the tests write.
+    - GHSA-qxr8-q827-836c
+    - GHSA-c859-jr93-m5j4
+    - GHSA-g3hv-75wg-m249
+    # katex 0.16.47, through mermaid 11.17.2 (katex ^0.16.47), used by the doc
+    # gates and the website build on this repository's own diagrams. The
+    # shipped katex (client-ui-primitives) is 0.18.
+    - GHSA-238p-pmpm-9mq7
+# Exact versions published before their projects adopted provenance or trusted
+# publishing; checked 2026-12-05 against publish date and publisher (paulmillr,
+# lukekarrys, matteo.collina, vitebot). Pinning the exact version keeps the
+# policy live for every newer release of these packages.
+trustPolicyExclude:
+  - chokidar@4.0.3
+  - semver@6.3.1
+  - undici-types@6.21.0
+  - vite@5.4.21
 
 minimumReleaseAgeExclude:
   # Fresh pi-ai releases carry the model catalog updates that are the whole

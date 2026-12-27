@@ -93,8 +93,10 @@ async undefine(agent: Agent, pluginId: CordisDynamicPluginId): Promise<DynamicCo
 @Remote('undefineFromPanel') async undefineFromPanel(agent: Agent, pluginId: CordisDynamicPluginId): Promise<DynamicCordisUndefineReceipt>
 
 /**
- * Start or update one Package for a model tool call. An unauthorized Client
- * Package waits for approval; Plugin-wide authorization covers later versions.
+ * Start or update one Package for a model tool call. Every activation is carried
+ * out by a page; a Package the user has not authorized waits for approval, host-only
+ * or not, because a host half runs with this process's authority. Each new Package
+ * needs its own approval.
  * @param agent - Agent whose Session must own the Plugin.
  * @param pluginId - Stable Plugin identity to activate.
  * @param packageId - Immutable Package version to activate.
@@ -102,7 +104,7 @@ async undefine(agent: Agent, pluginId: CordisDynamicPluginId): Promise<DynamicCo
  * @param signal - Tool-call cancellation signal while the activation request is being created.
  * @returns The successful activation identity or an actionable refusal.
  */
-async run( agent: Agent, pluginId: CordisDynamicPluginId, packageId: CordisDynamicPackageId, mode: CordisDynamicRunMode, signal?: AbortSignal, ): Promise<DynamicCordisRunResponse>
+run( agent: Agent, pluginId: CordisDynamicPluginId, packageId: CordisDynamicPackageId, mode: CordisDynamicRunMode, signal?: AbortSignal, ): Promise<DynamicCordisRunResponse>
 
 /**
  * Start Host code for an approved request or a direct panel gesture.
@@ -111,10 +113,9 @@ async run( agent: Agent, pluginId: CordisDynamicPluginId, packageId: CordisDynam
  * @param packageId - Immutable Package version to activate.
  * @param mode - Whether to run the current version or switch versions.
  * @param requestId - Model-driven request identity, or null for a direct user gesture.
- * @param approveFutureVersions - Whether this approval covers later Packages of the same Plugin.
  * @returns The exact Host activation or a failure message.
  */
-@Remote('runHostHalf') async runHostHalf( agent: Agent, pluginId: CordisDynamicPluginId, packageId: CordisDynamicPackageId, mode: CordisDynamicRunMode, requestId: ApprovalRequestId | null, approveFutureVersions: boolean, ): Promise<DynamicCordisHostHalfResult>
+@Remote('runHostHalf') async runHostHalf( agent: Agent, pluginId: CordisDynamicPluginId, packageId: CordisDynamicPackageId, mode: CordisDynamicRunMode, requestId: ApprovalRequestId | null, ): Promise<DynamicCordisHostHalfResult>
 
 /**
  * Fetch Client code for the exact active run.
@@ -273,7 +274,7 @@ One exact Plugin/Package activation is now live in the Host.
 'cordis/dynamic-package'(pkg: DynamicCordisPackage): void
 ```
 
-Source: [`packages/extensions/cordis-host-runner/src/types.ts:379`](../../packages/extensions/cordis-host-runner/src/types.ts)
+Source: [`packages/extensions/cordis-host-runner/src/types.ts:381`](../../packages/extensions/cordis-host-runner/src/types.ts)
 
 <a id="cordisdynamic-retract--emit"></a>
 
@@ -290,7 +291,7 @@ One exact activation was withdrawn.
 'cordis/dynamic-retract'(retracted: DynamicCordisRetracted): void
 ```
 
-Source: [`packages/extensions/cordis-host-runner/src/types.ts:385`](../../packages/extensions/cordis-host-runner/src/types.ts)
+Source: [`packages/extensions/cordis-host-runner/src/types.ts:387`](../../packages/extensions/cordis-host-runner/src/types.ts)
 
 <a id="cordisinspect-query--emit"></a>
 
@@ -307,7 +308,7 @@ Request a live read-only query from the Client inspect registry.
 'cordis/inspect-query'(request: CordisInspectQueryRequest): void
 ```
 
-Source: [`packages/extensions/cordis-host-runner/src/types.ts:391`](../../packages/extensions/cordis-host-runner/src/types.ts)
+Source: [`packages/extensions/cordis-host-runner/src/types.ts:393`](../../packages/extensions/cordis-host-runner/src/types.ts)
 
 <a id="cordisinspect-query-resolved--emit"></a>
 
@@ -324,39 +325,39 @@ Notify every Client that an inspect query has settled or been cancelled.
 'cordis/inspect-query-resolved'(resolved: CordisInspectQueryResolved): void
 ```
 
-Source: [`packages/extensions/cordis-host-runner/src/types.ts:397`](../../packages/extensions/cordis-host-runner/src/types.ts)
+Source: [`packages/extensions/cordis-host-runner/src/types.ts:399`](../../packages/extensions/cordis-host-runner/src/types.ts)
 
 <a id="cordisrequest-run--emit"></a>
 
 #### `cordis/request-run` — emit
 
-A Client-bearing activation needs a browser page, and may require a user decision.
+A model-requested activation needs a browser page, host-only or not, and may require a user decision.
 
 ```ts cordis-catalog
 /**
- * A Client-bearing activation needs a browser page, and may require a user decision.
- * @param request - correlation identity, owner, target version, mode, and approval requirement.
+ * A model-requested activation needs a browser page, host-only or not, and may require a user decision.
+ * @param request - correlation identity, owner, target version, mode, approval requirement, and shape.
  * @mode emit
  */
 'cordis/request-run'(request: DynamicCordisRunRequest): void
 ```
 
-Source: [`packages/extensions/cordis-host-runner/src/types.ts:367`](../../packages/extensions/cordis-host-runner/src/types.ts)
+Source: [`packages/extensions/cordis-host-runner/src/types.ts:369`](../../packages/extensions/cordis-host-runner/src/types.ts)
 
 <a id="cordisrequest-run-resolved--emit"></a>
 
 #### `cordis/request-run-resolved` — emit
 
-A pending Client activation request left the answerable state.
+A pending activation request left the answerable state.
 
 ```ts cordis-catalog
 /**
- * A pending Client activation request left the answerable state.
+ * A pending activation request left the answerable state.
  * @param resolved - request identity and outcome.
  * @mode emit
  */
 'cordis/request-run-resolved'(resolved: DynamicCordisRequestResolved): void
 ```
 
-Source: [`packages/extensions/cordis-host-runner/src/types.ts:373`](../../packages/extensions/cordis-host-runner/src/types.ts)
+Source: [`packages/extensions/cordis-host-runner/src/types.ts:375`](../../packages/extensions/cordis-host-runner/src/types.ts)
 <!-- END GENERATED cordis-surface -->

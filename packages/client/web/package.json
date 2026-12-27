@@ -1,7 +1,7 @@
 {
   "name": "@agentbrain-harness/client-web",
   "description": "Web boot kernel: static module table, Cordis loader, framework-free boot page, and UI-renderer handoff",
-  "version": "0.1.0-rc.12",
+  "version": "0.1.2",
   "publishConfig": {
     "access": "public"
   },
@@ -27,23 +27,23 @@
   },
   "license": "MIT",
   "devDependencies": {
-    "@agentbrain-harness/cordis-plugin-loader": "workspace:^",
     "@agentbrain-harness/client-modules": "workspace:^",
-    "@agentbrain-harness/client-ui-renderer": "workspace:^",
     "@agentbrain-harness/client-ui-primitives": "workspace:^",
+    "@agentbrain-harness/client-ui-renderer": "workspace:^",
     "@agentbrain-harness/client-ui-slots": "workspace:^",
+    "@agentbrain-harness/cordis": "workspace:^",
+    "@agentbrain-harness/cordis-plugin-loader": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",
     "@types/react": "~18.3.1",
     "@types/react-dom": "~18.3.0",
-    "@agentbrain-harness/cordis": "workspace:^",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "typescript": "^6.0.3",
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   },
   "peerDependencies": {
-    "@agentbrain-harness/invariants": "workspace:^",
-    "@agentbrain-harness/cordis": "workspace:^"
+    "@agentbrain-harness/cordis": "workspace:^",
+    "@agentbrain-harness/invariants": "workspace:^"
   },
   "files": [
     "lib/index.js",

@@ -13,6 +13,7 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import { scrubbedParentEnv } from '@agentbrain-harness/launch-environment'
 import {
   DEFAULT_PROFILE_BUNDLES,
   initProfile,
@@ -125,9 +126,12 @@ export function runPlugin(profile: string, args: readonly string[]): number {
   }
   const before = readProfileManifest(NAME, dir)
   // Windows resolves pnpm through its .cmd shim, which spawn() refuses
-  // without a shell since the CVE-2024-27980 hardening.
+  // without a shell since the CVE-2024-27980 hardening. pnpm runs plugin
+  // lifecycle scripts, so it gets the scrubbed environment: no provider
+  // keys, and no registry tokens passed through env (`.npmrc` files still apply).
   const result = spawnSync('pnpm', args.map(argument => anchorPathSpec(argument, process.cwd())), {
     cwd: dir,
+    env: scrubbedParentEnv(),
     stdio: 'inherit',
     shell: process.platform === 'win32',
   })

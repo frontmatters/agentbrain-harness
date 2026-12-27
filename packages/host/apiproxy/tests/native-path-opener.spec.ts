@@ -97,6 +97,16 @@ describe('native path opener', () => {
     )
   })
 
+  it('doubles typographic single quotes, which PowerShell also ends a literal on', async () => {
+    const run = vi.fn<PathOpenerRunner>(async () => ({ stdout: '', stderr: '' }))
+    await openNativePath('C:\\work\\x\u2019;calc;\u2018.txt', signal(), { platform: 'win32', run })
+    expect(run).toHaveBeenCalledWith(
+      'powershell.exe',
+      ['-NoProfile', '-Command', "Invoke-Item -LiteralPath 'C:\\work\\x\u2019\u2019;calc;\u2018\u2018.txt'"],
+      expect.any(AbortSignal),
+    )
+  })
+
   it('uses the Windows desktop association for text documents', async () => {
     const run = vi.fn<PathOpenerRunner>(async () => ({ stdout: '', stderr: '' }))
     await openNativeTextFile('C:\\work\\settings.yaml', signal(), { platform: 'win32', run })

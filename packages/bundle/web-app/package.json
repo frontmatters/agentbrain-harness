@@ -1,7 +1,7 @@
 {
   "name": "@agentbrain-harness/web-app",
   "description": "The abh browser-surface bundle: the web patch layer over abh-base plus the runtime glue plugin (frontend dist serving, web-surface prompt, bash runtime variables, URL line)",
-  "version": "0.1.0-rc.12",
+  "version": "0.1.2",
   "publishConfig": {
     "access": "public"
   },
@@ -83,6 +83,7 @@
     "@agentbrain-harness/client-ui-jobs": "workspace:^",
     "@agentbrain-harness/client-ui-theme": "workspace:^",
     "@agentbrain-harness/client-ui-tool": "workspace:^",
+    "@agentbrain-harness/client-ui-whats-new": "workspace:^",
     "@agentbrain-harness/client-ui-workflow-run": "workspace:^",
     "@agentbrain-harness/client-ui-trajectory": "workspace:^",
     "@agentbrain-harness/client-ui-workspace": "workspace:^",

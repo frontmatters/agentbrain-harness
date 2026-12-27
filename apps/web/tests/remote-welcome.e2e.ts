@@ -1,4 +1,4 @@
-// Trusted non-loopback Web access cannot call the loopback-only settings API;
+// Trusted non-loopback Web pages keep Host settings persistence disabled;
 // the notice therefore advances for this browser process and returns on reload.
 import type { Browser, Page } from 'playwright'
 import { chromium } from 'playwright'
@@ -29,7 +29,7 @@ describe.skipIf(MODE === 'record')('web e2e: remote welcome notice', () => {
       locale: UNSHIPPED_BROWSER_LOCALE,
     })
     tripwire = watchConsole(page)
-    await page.goto(scaffold.baseUrl, { waitUntil: 'load' })
+    await page.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })
     await page.waitForSelector('#root', { timeout: 30_000 })
   }, 120_000)
 

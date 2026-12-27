@@ -57,7 +57,7 @@ function printable(value: unknown): string {
  * @param root - absolute repository root containing the workspace package.json.
  * @returns the checked package count and every non-MIT declaration.
  */
-export function inspectDshPackageLicenses(root: string): AbhPackageLicenseReport {
+export function inspectAbhPackageLicenses(root: string): AbhPackageLicenseReport {
   let packageCount = 0
   const failures: string[] = []
 
@@ -82,7 +82,7 @@ export function inspectDshPackageLicenses(root: string): AbhPackageLicenseReport
 }
 
 if (process.argv[1] && import.meta.filename === resolve(process.argv[1])) {
-  const report = inspectDshPackageLicenses(ROOT)
+  const report = inspectAbhPackageLicenses(ROOT)
   if (report.failures.length > 0) {
     process.stderr.write('verify-abh-package-licenses: non-MIT ABH package declarations found:\n')
     for (const failure of report.failures) process.stderr.write(`  ${failure}\n`)

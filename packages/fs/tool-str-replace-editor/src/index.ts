@@ -187,9 +187,10 @@ async function listDirectory(
   target: FsTarget,
   maxOutputChars: number,
   exec: ToolRunContext,
+  sandboxPolicy: SandboxExecutionPolicy | undefined,
 ): Promise<string> {
   async function visit(dir: FsTarget, depth: number): Promise<string[]> {
-    const entries = await ctx.fs.listDir(dir, exec.signal)
+    const entries = await ctx.fs.listDir(dir, exec.signal, sandboxPolicy)
     const rows: string[] = []
     for (const entry of entries.filter(candidate =>
       !candidate.name.startsWith('.')
@@ -215,6 +216,7 @@ async function listDirectory(
 
 async function viewPath(
   ctx: Context,
+  policy: MutationPolicy,
   path: string,
   viewRange: number[] | undefined,
   maxOutputChars: number,
@@ -226,12 +228,12 @@ async function viewPath(
     if (viewRange !== undefined) {
       throw new Error('The `view_range` parameter is not allowed when `path` points to a directory.')
     }
-    return listDirectory(ctx, target, maxOutputChars, exec)
+    return listDirectory(ctx, target, maxOutputChars, exec, policy.resolve(exec))
   }
   if (info.type !== 'file') {
     throw new FsError(`cannot view "${target.displayPath}": not a regular file or directory`, 'FS_NOT_REGULAR_FILE')
   }
-  const content = await ctx.fs.readText(target, exec.signal)
+  const content = await ctx.fs.readText(target, exec.signal, policy.resolve(exec))
   ctx.emit('fs/observed', target, { kind: 'present', version: info.version }, exec)
   return formatFileView(target.displayPath, content, maxOutputChars, viewRange)
 }
@@ -288,7 +290,7 @@ async function replaceInFile(
   if (info.type !== 'file') {
     throw new FsError(`cannot edit "${target.displayPath}": not a regular file`, 'FS_NOT_REGULAR_FILE')
   }
-  const before = await ctx.fs.readText(target, exec.signal)
+  const before = await ctx.fs.readText(target, exec.signal, sandboxPolicy)
   const offsets = matchOffsets(before, oldValue)
   const offset = offsets[0]
   if (offset === undefined) {
@@ -339,7 +341,7 @@ async function insertInFile(
   if (info.type !== 'file') {
     throw new FsError(`cannot insert into "${target.displayPath}": not a regular file`, 'FS_NOT_REGULAR_FILE')
   }
-  const before = await ctx.fs.readText(target, exec.signal)
+  const before = await ctx.fs.readText(target, exec.signal, sandboxPolicy)
   const lines = before.split('\n')
   if (!Number.isInteger(insertLine) || insertLine < 0 || insertLine > lines.length) {
     throw new Error(
@@ -463,7 +465,7 @@ function registerStrReplaceEditor(ctx: Context, config: ResolvedConfig): void {
     async execute(args, exec) {
       switch (args.command) {
         case 'view':
-          return viewPath(ctx, args.path, args.view_range, config.maxOutputChars, exec)
+          return viewPath(ctx, policy, args.path, args.view_range, config.maxOutputChars, exec)
         case 'create':
           return createFile(ctx, policy, args.path, args.file_text, exec)
         case 'str_replace':

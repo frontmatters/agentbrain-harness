@@ -986,8 +986,8 @@ export function DirectoryBrowser({ open, listDirectory, createDirectory, onOpen,
             variant="primary"
             className={clsx(css.footerAction)}
             disabled={targetPath === null || loading || parentInert || draftPending}
-            /* v8 ignore next -- narrowing guard: Open disables while no target exists. */
-            onClick={() => { if (targetPath !== null) onOpen(targetPath) }}
+            // Open disables while no target exists, so it carries no handler then.
+            onClick={targetPath === null ? undefined : () => { onOpen(targetPath) }}
           >
             {t('browser.open')}
           </Button>

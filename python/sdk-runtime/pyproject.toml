@@ -9,13 +9,13 @@ description = "Pinned agentBrain Harness runtime for the Python SDK"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
-authors = [{ name = "DeepSeek" }]
+authors = [{ name = "frontmatters" }]
 
 [project.urls]
-Homepage = "https://github.com/deepseek-ai/agentbrain-harness"
-Documentation = "https://github.com/deepseek-ai/agentbrain-harness/blob/master/python/sdk-runtime/README.md"
-Issues = "https://github.com/deepseek-ai/agentbrain-harness/issues"
-Source = "https://github.com/deepseek-ai/agentbrain-harness"
+Homepage = "https://github.com/frontmatters/agentbrain-harness"
+Documentation = "https://github.com/frontmatters/agentbrain-harness/blob/master/python/sdk-runtime/README.md"
+Issues = "https://github.com/frontmatters/agentbrain-harness/issues"
+Source = "https://github.com/frontmatters/agentbrain-harness"
 
 # Include the injected executable and default config; exclude the dev-only node
 # closure from wheels and sdists.

@@ -27,7 +27,7 @@ import {
   type NormalizeContext,
 } from '@agentbrain-harness/acp-snapshot'
 import { resolveExampleLaunch } from '@agentbrain-harness/loader-smoke'
-import { DeepSeekHarness, type HarnessNotification, type RunResult } from '@agentbrain-harness/sdk-client'
+import { AgentBrainHarness, type HarnessNotification, type RunResult } from '@agentbrain-harness/sdk-client'
 
 const testsDir = dirOf(import.meta.url)
 const snapshotsDir = join(testsDir, 'snapshots')
@@ -292,7 +292,7 @@ async function runScenario(scenario: SdkScenario): Promise<{
     ...scenario.environment,
   }
 
-  const harness = new DeepSeekHarness({
+  const harness = new AgentBrainHarness({
     launch: {
       command: launch.command,
       args: launch.args,

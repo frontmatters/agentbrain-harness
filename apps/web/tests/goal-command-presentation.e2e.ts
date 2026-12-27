@@ -9,7 +9,7 @@ import type { SessionEvent } from '@agentbrain-harness/session/types'
 import type {} from '@agentbrain-harness/commands/types'
 import {
   acknowledgeReloadConnectionLoss, assertFixtureInventory, captureStableAria,
-  compareOrRefreshGolden, launchWebScaffold, watchConsole, webSnapshotMode,
+  compareOrRefreshGolden, HERO_HEADLINE, launchWebScaffold, watchConsole, webSnapshotMode,
   type WebScaffold,
 } from './scaffold.ts'
 import { connectFreshWorkspace, newEnglishPage, saveFailureShot } from './support.ts'
@@ -33,7 +33,7 @@ describe('web e2e: /goal human transcript presentation', () => {
     browser = await chromium.launch()
     page = await newEnglishPage(browser)
     tripwire = watchConsole(page)
-    await page.goto(scaffold.baseUrl, { waitUntil: 'load' })
+    await page.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })
     await page.waitForSelector('[class*="frame"]', { timeout: 30_000 })
     await connectFreshWorkspace(page, scaffold.workspaceCwd)
   }, 120_000)
@@ -45,7 +45,7 @@ describe('web e2e: /goal human transcript presentation', () => {
 
   it('shows the bare input and result from a fresh session without a model turn', async () => {
     onTestFailed(() => saveFailureShot(page, 'web-e2e-goal-command-presentation'))
-    await expect.poll(() => page.getByText('Into the Unknown', { exact: false }).count(), {
+    await expect.poll(() => page.getByText(HERO_HEADLINE).count(), {
       timeout: 15_000,
     }).toBe(1)
     const input = page.locator('textarea').first()
@@ -78,7 +78,7 @@ describe('web e2e: /goal human transcript presentation', () => {
     await expect.poll(() => resultRow.count(), { timeout: 10_000 }).toBe(1)
     expect(await resultRow.getByText('goal', { exact: true }).count()).toBe(1)
     await expect.poll(() => page.locator('[data-phase="active"]').count()).toBe(1)
-    expect(await page.getByText('Into the Unknown', { exact: false }).count()).toBe(0)
+    expect(await page.getByText(HERO_HEADLINE).count()).toBe(0)
 
     const run = events.find(event => event.type === 'command/run')
     expect(run).toMatchObject({

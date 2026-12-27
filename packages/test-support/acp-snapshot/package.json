@@ -1,7 +1,7 @@
 {
   "name": "@agentbrain-harness/acp-snapshot",
   "description": "ACP test kit: shared subprocess launcher, snapshot scenario harness, expected-output normalizers, and suite factory",
-  "version": "0.1.0-rc.12",
+  "version": "0.1.2",
   "publishConfig": {
     "access": "public"
   },
@@ -32,18 +32,19 @@
   ],
   "license": "MIT",
   "dependencies": {
-    "@agentclientprotocol/sdk": "0.25.1",
     "@agentbrain-harness/loader-smoke": "workspace:*",
-    "vitest": "^4.1.8"
+    "@agentclientprotocol/sdk": "0.25.1",
+    "vitest": "^4.1.12"
   },
   "peerDependencies": {
+    "@agentbrain-harness/cordis": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",
-    "@agentbrain-harness/session": "workspace:^",
-    "@agentbrain-harness/cordis": "workspace:^"
+    "@agentbrain-harness/session": "workspace:^"
   },
   "devDependencies": {
+    "@agentbrain-harness/cordis": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",
     "@agentbrain-harness/session": "workspace:^",
-    "@agentbrain-harness/cordis": "workspace:^"
+    "vite": "^8.4.6"
   }
 }

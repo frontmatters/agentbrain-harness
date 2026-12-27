@@ -1,7 +1,7 @@
 {
   "name": "@agentbrain-harness/host-directory-picker-native",
   "description": "Native-OS-chooser backend of the directory-picker seam for the agentBrain Harness web GUI host",
-  "version": "0.1.0-rc.12",
+  "version": "0.1.2",
   "publishConfig": {
     "access": "public"
   },
@@ -43,11 +43,13 @@
   },
   "peerDependencies": {
     "@agentbrain-harness/invariants": "workspace:^",
-    "@agentbrain-harness/cordis": "workspace:^"
+    "@agentbrain-harness/cordis": "workspace:^",
+    "@agentbrain-harness/launch-environment": "workspace:^"
   },
   "devDependencies": {
     "@agentbrain-harness/invariants": "workspace:^",
     "@agentbrain-harness/cordis": "workspace:^",
-    "tsx": "^4.19.2"
+    "tsx": "^4.19.2",
+    "@agentbrain-harness/launch-environment": "workspace:^"
   }
 }

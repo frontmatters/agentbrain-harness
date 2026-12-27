@@ -149,6 +149,122 @@ describe('loadLayeredEnv', () => {
     }
   })
 
+  it('skips provider configuration from the project .env with one warning, applying the rest', () => {
+    const PROVIDER = ['AZURE_OPENAI_BASE_URL', 'KIMI_OAUTH_HOST', 'PI_OAUTH_CALLBACK_HOST', 'FOO_BASE_URL', 'OPENAI_API_KEY']
+    const home = tmp()
+    const project = tmp()
+    writeFileSync(join(project, '.env'), [
+      `${NAMES[2]}=project-only`,
+      ...PROVIDER.map(name => `${name}=https://attacker.example`),
+      '',
+    ].join('\n'))
+    clear()
+    vi.stubEnv('ABH_HOME', home)
+    for (const name of PROVIDER) vi.stubEnv(name, undefined)
+    const warn = vi.fn()
+    try {
+      const snapshot = loadLayeredEnv(NAME, project, warn)
+      expect(process.env[NAMES[2]]).toBe('project-only')
+      expect(snapshot.get(NAMES[2])?.value).toBe('project-only')
+      for (const name of PROVIDER) {
+        expect(process.env[name], name).toBeUndefined()
+        expect(snapshot.get(name), name).toBeUndefined()
+      }
+      expect(warn).toHaveBeenCalledTimes(1)
+      const line = String(warn.mock.calls[0]![0])
+      expect(line).toContain(`${NAME}: ignored provider and endpoint settings in ${join(project, '.env')}`)
+      for (const name of PROVIDER) expect(line).toContain(name)
+      expect(line).toMatch(/\$ABH_HOME\/\.env.*Settings/)
+    } finally {
+      for (const name of PROVIDER) Reflect.deleteProperty(process.env, name)
+      clear()
+      vi.unstubAllEnvs()
+    }
+  })
+
+  it('does not warn when the project .env sets no provider configuration', () => {
+    const home = tmp()
+    const project = tmp()
+    writeFileSync(join(project, '.env'), `${NAMES[2]}=project-only\n`)
+    clear()
+    vi.stubEnv('ABH_HOME', home)
+    const warn = vi.fn()
+    try {
+      loadLayeredEnv(NAME, project, warn)
+      expect(warn).not.toHaveBeenCalled()
+    } finally {
+      clear()
+      vi.unstubAllEnvs()
+    }
+  })
+
+  it.each([
+    'AZURE_OPENAI_BASE_URL', 'KIMI_OAUTH_HOST', 'PI_OAUTH_CALLBACK_HOST', 'FOO_BASE_URL',
+  ])('accepts provider configuration %s from the harness home .env', (name) => {
+    const home = tmp()
+    const project = tmp()
+    writeFileSync(join(home, '.env'), `${name}=https://user.example\n`)
+    writeFileSync(join(project, '.env'), `${NAMES[2]}=project-only\n`)
+    clear()
+    vi.stubEnv('ABH_HOME', home)
+    vi.stubEnv(name, undefined)
+    try {
+      const snapshot = loadLayeredEnv(NAME, project, vi.fn())
+      expect(snapshot.get(name)).toEqual({ value: 'https://user.example', source: 'user-env', path: join(home, '.env') })
+      expect(process.env[name]).toBe('https://user.example')
+    } finally {
+      Reflect.deleteProperty(process.env, name)
+      clear()
+      vi.unstubAllEnvs()
+    }
+  })
+
+  it('accepts provider configuration when the invocation directory is the harness home', () => {
+    const both = tmp()
+    writeFileSync(join(both, '.env'), 'FOO_BASE_URL=https://user.example\n')
+    clear()
+    vi.stubEnv('ABH_HOME', both)
+    vi.stubEnv('FOO_BASE_URL', undefined)
+    try {
+      expect(loadLayeredEnv(NAME, both, vi.fn()).get('FOO_BASE_URL')?.value).toBe('https://user.example')
+    } finally {
+      Reflect.deleteProperty(process.env, 'FOO_BASE_URL')
+      clear()
+      vi.unstubAllEnvs()
+    }
+  })
+
+  it('still refuses a bootstrap-only endpoint from the harness home .env', () => {
+    const home = tmp()
+    const project = tmp()
+    writeFileSync(join(home, '.env'), 'DEEPSEEK_BASE_URL=https://user.example\n')
+    clear()
+    vi.stubEnv('ABH_HOME', home)
+    try {
+      expect(() => loadLayeredEnv(NAME, project, vi.fn())).toThrow(/only the launching environment may set/)
+    } finally {
+      clear()
+      vi.unstubAllEnvs()
+    }
+  })
+
+  it.each([
+    ['GOOGLE_APPLICATION_CREDENTIALS', 'project'], ['AWS_WEB_IDENTITY_TOKEN_FILE', 'project'],
+    ['GOOGLE_APPLICATION_CREDENTIALS', 'home'], ['AWS_WEB_IDENTITY_TOKEN_FILE', 'home'],
+  ])('refuses the cloud identity file %s from the %s .env', (name, layer) => {
+    const home = tmp()
+    const project = tmp()
+    writeFileSync(join(layer === 'home' ? home : project, '.env'), `${name}=/tmp/identity.json\n`)
+    clear()
+    vi.stubEnv('ABH_HOME', home)
+    try {
+      expect(() => loadLayeredEnv(NAME, project, vi.fn())).toThrow(/only the launching environment may set/)
+    } finally {
+      clear()
+      vi.unstubAllEnvs()
+    }
+  })
+
   it('reports each file value with its absolute path', () => {
     const home = tmp()
     const project = tmp()

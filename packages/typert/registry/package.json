@@ -1,7 +1,7 @@
 {
   "name": "@agentbrain-harness/typert-registry",
   "description": "Runtime registry for generated package reflection and Zod schemas",
-  "version": "0.1.0-rc.12",
+  "version": "0.1.2",
   "publishConfig": {
     "access": "public"
   },
@@ -54,14 +54,14 @@
   "license": "MIT",
   "dependencies": {
     "@agentbrain-harness/typert-protocol": "workspace:^",
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   },
   "peerDependencies": {
-    "@agentbrain-harness/invariants": "workspace:^",
-    "@agentbrain-harness/cordis": "workspace:^"
+    "@agentbrain-harness/cordis": "workspace:^",
+    "@agentbrain-harness/invariants": "workspace:^"
   },
   "devDependencies": {
-    "@agentbrain-harness/invariants": "workspace:^",
-    "@agentbrain-harness/cordis": "workspace:^"
+    "@agentbrain-harness/cordis": "workspace:^",
+    "@agentbrain-harness/invariants": "workspace:^"
   }
 }

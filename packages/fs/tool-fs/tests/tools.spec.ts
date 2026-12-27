@@ -763,8 +763,13 @@ describe('sandbox escalation API (write/edit)', () => {
   /** A confining fake `ctx.fs`: reports a default mode, records each per-call policy, and can arm a sandbox denial. */
   class SandboxingFakeFs extends FakeFs {
     stamped: (SandboxExecutionPolicy | undefined)[] = []
+    readStamped: (SandboxExecutionPolicy | undefined)[] = []
     override get sandboxMode(): SandboxMode {
       return 'workspace-write'
+    }
+    override async readText(target: FsTarget, _signal?: AbortSignal, sandboxPolicy?: SandboxExecutionPolicy): Promise<string> {
+      this.readStamped.push(sandboxPolicy)
+      return super.readText(target)
     }
     override async writeText(
       target: FsTarget,
@@ -849,6 +854,24 @@ describe('sandbox escalation API (write/edit)', () => {
     const { ctx, fs } = await setupConfining()
     await call(ctx, 'write', { file_path: 'a.txt', content: 'x' }, escalationAgent())
     expect(fs.stamped).toEqual([{ mode: 'workspace-write', workspaceRoot: resolve('/session-project') }])
+  })
+
+  it('an ownerless read carries the deployment default policy and root, so the secret-read fence still applies', async () => {
+    const { ctx, fs } = await setupConfining()
+    fs.files.set('key:/abs/a.txt', 'hello')
+    const result = await call(ctx, 'read', { file_path: '/abs/a.txt' })
+    expect(result.isError).toBe(false)
+    // No session: the configured default mode, the process cwd as root, no session id.
+    expect(fs.readStamped).toEqual([{ mode: 'workspace-write', workspaceRoot: resolve(process.cwd()) }])
+  })
+
+  it('a read carries the calling session policy, so a session override (not the deployment default) decides the secret-read fence', async () => {
+    const { ctx, fs } = await setupConfining()
+    fs.files.set('key:/session-project/a.txt', 'hello')
+    fs.files.set('key:a.txt', 'hello')
+    const result = await call(ctx, 'read', { file_path: 'a.txt' }, escalationAgent([{ type: 'sandbox/mode', data: { mode: 'danger-full-access' } }]))
+    expect(result.isError).toBe(false)
+    expect(fs.readStamped).toEqual([{ mode: 'danger-full-access', workspaceRoot: resolve('/session-project') }])
   })
 
   it('a standing session override folds onto the stamp', async () => {

@@ -1,0 +1,128 @@
+/* Trusted image hosts row: title/description, the host list, an add field.
+   Geometry follows EnterBehaviorRow; controls grow to touch size on coarse
+   pointers and narrow viewports. */
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--ab-web-alias-border-l2);
+}
+
+.rowText {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.title {
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 22px;
+  color: var(--ab-web-alias-label-primary);
+}
+
+.desc,
+.empty {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+  color: var(--ab-web-alias-label-tertiary);
+}
+
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 0 2px 0 12px;
+  border-radius: 16px;
+  background: var(--ab-web-alias-bg-module-platform);
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ab-web-alias-label-primary);
+}
+
+.host {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.remove {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--ab-web-alias-label-tertiary);
+  cursor: pointer;
+}
+
+.remove:hover {
+  background: var(--ab-web-alias-interactive-bg-hover);
+  color: var(--ab-web-alias-label-primary);
+}
+
+/* Wraps when the column is narrow: the field keeps a usable width and Add
+   drops below it instead of squeezing it. */
+.form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.input {
+  flex: 1 1 160px;
+  min-width: 0;
+  max-width: 360px;
+  height: 36px;
+}
+
+.add {
+  flex: none;
+}
+
+.invalid {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--ab-web-alias-state-error-primary);
+}
+
+@media (pointer: coarse), (max-width: 680px) {
+  .item {
+    min-height: 44px;
+  }
+
+  .remove {
+    width: 44px;
+    height: 44px;
+    border-radius: 22px;
+  }
+
+  .input,
+  .add {
+    height: 44px;
+  }
+
+  .input {
+    max-width: none;
+  }
+}

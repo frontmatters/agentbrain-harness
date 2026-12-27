@@ -93,7 +93,7 @@ export function apply(ctx: ClientContext): void {
         loaded,
         renderFailures: runner.renderFailures,
       },
-      onApprove: (requestId, approveFutureVersions) => runner.approve(requestId, approveFutureVersions),
+      onApprove: requestId => runner.approve(requestId),
       onDecline: requestId => runner.decline(requestId),
       onRun: request => runner.startUserRun(request),
       onStop: async (sessionId, pluginId) => {

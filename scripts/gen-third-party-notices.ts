@@ -8,8 +8,8 @@
  * `.agents/notes/implemented/process/2026-07-30-generated-third-party-notices.md`.
  */
 
-import { existsSync, globSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { existsSync, globSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
 import * as yaml from 'js-yaml'
 import { parse as parseToml, type TomlTableWithoutBigInt, type TomlValueWithoutBigInt } from 'smol-toml'
 import parseSpdx from 'spdx-expression-parse'
@@ -329,6 +329,120 @@ function collectClaudeDistribution(): ClaudeDistribution {
     throw new Error(
       'gen-third-party-notices: no SDK-declared Claude platform payload is installed; install optional dependencies before regenerating.',
     )
+  }
+  return distribution
+}
+
+/** Runtime image library whose prebuilt native payloads are disclosed below the runtime table. */
+export const SHARP_PACKAGE = 'sharp'
+
+/**
+ * Declared license per sharp payload family, first match wins. sharp publishes
+ * one package per platform and only the current host's pair is installed, so
+ * the rendered license comes from this family table, never from whichever
+ * payloads happen to be installed: the output is identical on every host. An
+ * installed payload whose manifest disagrees with its family fails the run,
+ * and an optional dependency that matches no family fails as an unreviewed
+ * payload kind. Families checked against the npm registry for sharp 0.35.6.
+ */
+export const SHARP_PAYLOAD_FAMILIES: readonly { readonly pattern: RegExp; readonly license: string }[] = [
+  // Prebuilt libvips and the libraries it depends on, as shared libraries.
+  { pattern: /^@img\/sharp-libvips-[a-z0-9]+-[a-z0-9]+$/, license: 'LGPL-3.0-or-later' },
+  // Windows bindings carry the libvips DLLs in the same package.
+  { pattern: /^@img\/sharp-win32-[a-z0-9]+$/, license: 'Apache-2.0 AND LGPL-3.0-or-later' },
+  // Every other platform binding: sharp's own code, libvips comes from a sibling package.
+  { pattern: /^@img\/sharp-[a-z0-9]+-[a-z0-9]+$/, license: 'Apache-2.0' },
+]
+
+/** One prebuilt native payload declared by sharp. */
+export interface SharpPayload {
+  readonly name: string
+  readonly version: string
+  readonly license: string
+}
+
+/** sharp's version and its declared native payload set. */
+export interface SharpDistribution {
+  readonly sharpVersion: string
+  readonly payloads: SharpPayload[]
+}
+
+/**
+ * Derive sharp's native payload set from its manifest without a version or
+ * platform allowlist.
+ * @param manifest - installed sharp manifest.
+ * @returns sharp's version and every declared payload with its family license.
+ */
+export function sharpDistributionFromManifest(manifest: VirtualManifest): SharpDistribution {
+  if (manifest.name !== SHARP_PACKAGE) {
+    throw new Error(`gen-third-party-notices: expected ${SHARP_PACKAGE} manifest, got ${JSON.stringify(manifest.name)}.`)
+  }
+  const sharpVersion = manifest.version
+  if (sharpVersion === undefined || sharpVersion.length === 0) {
+    throw new Error(`gen-third-party-notices: ${SHARP_PACKAGE} has no version.`)
+  }
+  const entries = Object.entries(manifest.optionalDependencies ?? {})
+  if (!entries.some(([name]) => SHARP_PAYLOAD_FAMILIES[0]?.pattern.test(name) === true)) {
+    throw new Error(`gen-third-party-notices: ${SHARP_PACKAGE} declares no @img/sharp-libvips-* payload; its packaging changed, review the disclosure.`)
+  }
+  const payloads = entries.map(([name, version]) => {
+    const family = SHARP_PAYLOAD_FAMILIES.find(candidate => candidate.pattern.test(name))
+    if (family === undefined) {
+      throw new Error(`gen-third-party-notices: ${SHARP_PACKAGE} optional dependency ${name} matches no reviewed payload family; extend SHARP_PAYLOAD_FAMILIES after checking its license.`)
+    }
+    if (version.length === 0) {
+      throw new Error(`gen-third-party-notices: ${SHARP_PACKAGE} optional dependency ${name} has no version.`)
+    }
+    return { name, version, license: family.license }
+  }).sort((left, right) => left.name.localeCompare(right.name))
+  return { sharpVersion, payloads }
+}
+
+/**
+ * Cross-check the derived payloads against the manifests installed on this host.
+ * @param distribution - payload set derived from sharp's manifest.
+ * @param installed - resolves an installed payload manifest, or undefined.
+ * @returns the number of payloads that were installed and verified.
+ */
+export function verifySharpPayloads(
+  distribution: SharpDistribution,
+  installed: (name: string) => VirtualManifest | undefined,
+): number {
+  let verified = 0
+  for (const payload of distribution.payloads) {
+    const manifest = installed(payload.name)
+    if (manifest === undefined) continue
+    verified += 1
+    if (manifest.name !== payload.name || manifest.version !== payload.version || manifest.license !== payload.license) {
+      throw new Error(
+        `gen-third-party-notices: installed ${payload.name} (${JSON.stringify(manifest.version)}, ${JSON.stringify(manifest.license)}) does not match sharp's declared version ${payload.version} and its family license ${payload.license}.`,
+      )
+    }
+  }
+  return verified
+}
+
+/** The workspace package that declares sharp; its link names the locked version. */
+const SHARP_DEPENDENT = 'packages/attachment/attachment-local'
+
+function collectSharpDistribution(): SharpDistribution {
+  // Resolve sharp and its payloads through the dependent's links, not by
+  // scanning the store: a store that outlived a version bump still holds the
+  // old sharp and libvips next to the locked ones.
+  const linked = resolve(root, SHARP_DEPENDENT, 'node_modules', SHARP_PACKAGE, 'package.json')
+  if (!existsSync(linked)) {
+    throw new Error(`gen-third-party-notices: cannot resolve ${SHARP_PACKAGE} from ${SHARP_DEPENDENT}; run \`pnpm install\`.`)
+  }
+  const sharpManifest = realpathSync(linked)
+  const distribution = sharpDistributionFromManifest(JSON.parse(readFileSync(sharpManifest, 'utf8')) as VirtualManifest)
+  // pnpm links sharp's optional dependencies next to it in the same store entry.
+  const siblings = resolve(dirname(sharpManifest), '..')
+  const verified = verifySharpPayloads(distribution, (name) => {
+    const payload = resolve(siblings, name, 'package.json')
+    return existsSync(payload) ? JSON.parse(readFileSync(payload, 'utf8')) as VirtualManifest : undefined
+  })
+  if (verified === 0) {
+    throw new Error('gen-third-party-notices: no sharp-declared native payload is installed; install optional dependencies before regenerating.')
   }
   return distribution
 }
@@ -656,6 +770,24 @@ ${rows.join('\n')}
 `
 }
 
+function renderSharpDistribution(distribution: SharpDistribution | undefined): string {
+  if (distribution === undefined) return ''
+  const rows = distribution.payloads.map(payload =>
+    `| [\`${payload.name}\`](https://www.npmjs.com/package/${payload.name}) | ${payload.version} | ${payload.license} |`,
+  )
+  return `
+## Prebuilt native payloads of \`${SHARP_PACKAGE}\`
+
+\`${SHARP_PACKAGE}\` (Apache-2.0) is listed in the runtime table above. It installs its native code as platform packages declared through \`optionalDependencies\`; a package manager installs only the ones matching the host. The installed ${SHARP_PACKAGE} ${distribution.sharpVersion} declares the packages below. Identities and versions come from its manifest; the declared license is assigned per package family and verified against the payloads installed for the current host.
+
+| Optional platform package | Version | Declared license |
+| --- | --- | --- |
+${rows.join('\n')}
+
+The \`@img/sharp-libvips-*\` packages contain prebuilt shared libraries of [libvips](https://github.com/libvips/libvips) and the libraries it depends on; the \`@img/sharp-win32-*\` packages carry the same libraries as DLLs next to the binding. libvips is licensed under the GNU Lesser General Public License, version 3 or later ([LGPL-3.0](https://www.gnu.org/licenses/lgpl-3.0.html), which supplements the [GPL-3.0](https://www.gnu.org/licenses/gpl-3.0.html)). sharp's native binding links libvips dynamically, and agentBrain Harness uses these libraries unmodified, as published by the sharp project. The shared library can be replaced with another compatible libvips build, for example a system-installed libvips when sharp is built from source. The libvips source code is available at <https://github.com/libvips/libvips>; the scripts that build the prebuilt packages are at <https://github.com/lovell/sharp-libvips>. The \`*-wasm32\` packages instead depend on \`@img/sharp-wasm32\`, which compiles libvips into a WebAssembly module (declared Apache-2.0 AND LGPL-3.0-or-later AND MIT).
+`
+}
+
 /**
  * Render the complete notices document.
  * @returns the exact bytes `THIRD_PARTY_NOTICES.md` must hold.
@@ -672,6 +804,9 @@ export function render(): string {
     dep => dep.name === CLAUDE_AGENT_SDK_PACKAGE,
   )
     ? collectClaudeDistribution()
+    : undefined
+  const sharpDistribution = runtimeDeps.some(dep => dep.name === SHARP_PACKAGE)
+    ? collectSharpDistribution()
     : undefined
   const nonPermissiveDev = devDeps.filter(dep => !isPermissive(dep.license))
   // A copyleft license reaching a shipped surface is a distribution decision,
@@ -692,7 +827,7 @@ export function render(): string {
 
 agentBrain Harness is licensed under [MIT](LICENSE). It depends on the third-party software listed below. Each project remains under its own license; nothing in this file changes those terms.
 
-This file lists **direct** dependencies declared by the workspace and the explicitly disclosed official Claude Code platform payload closure. It is generated from the workspace manifests by \`scripts/gen-third-party-notices.ts\`: a pre-commit hook regenerates it whenever a staged file changes one of its inputs, and \`scripts/gen-third-party-notices.spec.ts\` asserts in the test lane that the committed bytes match. Deleting a manifest runs no hook, so that case is caught by the assertion instead. Run \`pnpm run verify-third-party-notices\` for the standalone check.
+This file lists **direct** dependencies declared by the workspace and two explicitly disclosed sets of platform payloads: the official Claude Code payload closure and the prebuilt native payloads of \`sharp\`. It is generated from the workspace manifests by \`scripts/gen-third-party-notices.ts\`: a pre-commit hook regenerates it whenever a staged file changes one of its inputs, and \`scripts/gen-third-party-notices.spec.ts\` asserts in the test lane that the committed bytes match. Deleting a manifest runs no hook, so that case is caught by the assertion instead. Run \`pnpm run verify-third-party-notices\` for the standalone check.
 
 The complete npm transitive closure, including the Landlock launcher workspace, is recorded with exact pinned versions in [\`pnpm-lock.yaml\`](pnpm-lock.yaml) — inspect it with \`pnpm licenses list\`. The Python closure is recorded separately in [\`python/sdk/uv.lock\`](python/sdk/uv.lock).
 
@@ -713,7 +848,7 @@ ${renderNpmTable(runtimeDeps)}
 pnpm applies local patches to the following packages at install time, so shipped artifacts carry modified copies; each patch file is the complete record of the modification:
 
 ${patchedLines.join('\n')}
-${renderClaudeDistribution(claudeDistribution)}
+${renderClaudeDistribution(claudeDistribution)}${renderSharpDistribution(sharpDistribution)}
 
 ## Development-only npm dependencies
 

@@ -12,7 +12,7 @@ import { Service, type Context } from '@agentbrain-harness/cordis'
 import z from '@agentbrain-harness/schemastery'
 import { ABH_ENV_PREFIX } from '@agentbrain-harness/shell'
 import type { AbhEnvironment, AbhEnvironmentKey } from '@agentbrain-harness/shell'
-import { ABH_HOME_ENV, resolveDshHome } from '@agentbrain-harness/home-paths'
+import { ABH_HOME_ENV, resolveAbhHome } from '@agentbrain-harness/home-paths'
 import type { ToolExecution } from '@agentbrain-harness/tools'
 import type {} from '@agentbrain-harness/session-persistence'
 
@@ -98,7 +98,7 @@ export class ShellEnvRegistry extends Service {
    */
   constructor(ctx: Context, config: Config = {}) {
     super(ctx, 'shellEnv')
-    this.abhHome = resolveDshHome(config.abhHome)
+    this.abhHome = resolveAbhHome(config.abhHome)
   }
 
   /**

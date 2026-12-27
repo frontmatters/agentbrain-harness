@@ -151,26 +151,30 @@
             displayName: Claude
             logo: anthropic
             order: 2
+          google:
+            displayName: Gemini
+            logo: google
+            order: 3
           xai:
             displayName: Grok
             logo: xai
-            order: 3
+            order: 4
           github-copilot:
             displayName: GitHub Copilot
             logo: github
-            order: 4
+            order: 5
           kimi-coding:
             displayName: Kimi For Coding
             logo: kimi
-            order: 5
+            order: 6
           openrouter:
             displayName: OpenRouter
             logo: openrouter
-            order: 6
+            order: 7
           local:
             displayName: Local (Ollama)
             logo: ollama
-            order: 7
+            order: 8
 
     - id: session-persistence-jsonl
       name: '@agentbrain-harness/session-persistence-jsonl'

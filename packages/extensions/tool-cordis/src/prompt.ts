@@ -42,7 +42,7 @@ Before creating, modifying, or repairing a Plugin, load the cordis-plugin-develo
 - pluginRunId identifies one activation attempt and connects its approval, Host/Client loading, private RPC, Run card, and errors.
 - currentPackageId is the most recent fully successful Package. Stopping, starting an update, or failing an update does not clear it.
 - nextPackageId is the target awaiting approval, being attempted, awaiting Client activation, or most recently failed.
-- A single check mark authorizes only the current Package; double check marks authorize future versions of the same Plugin. A grant remains in effect after a technical failure.
+- An approval authorizes exactly one Package, Host-only or not; every new Package, including a new version of an approved Plugin, needs its own approval. A grant remains in effect after a technical failure.
 - An update stops the old Run before starting the target Package. Failure does not automatically restart the old version; retry next with update or roll back to current with run.
 
 When the user enters @pluginId, the system injects identity, the default base Package, version pointers, and runtime status, but not source code:

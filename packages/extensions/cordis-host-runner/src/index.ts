@@ -170,8 +170,7 @@ export class DynamicCordisRunnerService extends TypertRemoteService {
         pluginId,
         sessionId: request.sessionId,
         packages: new Map(),
-        approvedClientPackages: new Set(),
-        clientVersionUpdatesApproved: false,
+        approvedPackages: new Set(),
       }
       this.registry.add(plugin)
     } else {
@@ -236,8 +235,10 @@ export class DynamicCordisRunnerService extends TypertRemoteService {
   }
 
   /**
-   * Start or update one Package for a model tool call. An unauthorized Client
-   * Package waits for approval; Plugin-wide authorization covers later versions.
+   * Start or update one Package for a model tool call. Every activation is carried
+   * out by a page; a Package the user has not authorized waits for approval, host-only
+   * or not, because a host half runs with this process's authority. Each new Package
+   * needs its own approval.
    * @param agent - Agent whose Session must own the Plugin.
    * @param pluginId - Stable Plugin identity to activate.
    * @param packageId - Immutable Package version to activate.
@@ -245,13 +246,25 @@ export class DynamicCordisRunnerService extends TypertRemoteService {
    * @param signal - Tool-call cancellation signal while the activation request is being created.
    * @returns The successful activation identity or an actionable refusal.
    */
-  async run(
+  run(
     agent: Agent,
     pluginId: CordisDynamicPluginId,
     packageId: CordisDynamicPackageId,
     mode: CordisDynamicRunMode,
     signal?: AbortSignal,
   ): Promise<DynamicCordisRunResponse> {
+    // The request is armed and announced synchronously, so nothing here awaits.
+    // armRun may still throw synchronously; the executor turns that into a rejection.
+    return new Promise((resolve) => { resolve(this.armRun(agent, pluginId, packageId, mode, signal)) })
+  }
+
+  private armRun(
+    agent: Agent,
+    pluginId: CordisDynamicPluginId,
+    packageId: CordisDynamicPackageId,
+    mode: CordisDynamicRunMode,
+    signal: AbortSignal | undefined,
+  ): DynamicCordisRunResponse {
     const plan = this.resolvePlan(agent, pluginId, packageId, mode)
     if (!plan.ok) return plan.response
     if (signal?.aborted === true) {
@@ -267,16 +280,8 @@ export class DynamicCordisRunnerService extends TypertRemoteService {
     const attempt = this.createAttempt(plan)
     plan.plugin.nextPackageId = packageId
     plan.plugin.latestRun = attempt
-    if (plan.definition.clientCode === undefined) {
-      const started = await this.activate(plan, undefined, false, attempt)
-      if (started.ok) return this.runResponse(plan.plugin, started)
-      this.failAttempt(plan.plugin, attempt, 'host-load', started)
-      return { ...started, reason: 'host-half-failed' }
-    }
-
     const requestId = ApprovalRequestId(this.registry.mintApprovalRequestId())
-    const requiresApproval = !plan.plugin.clientVersionUpdatesApproved
-      && !plan.plugin.approvedClientPackages.has(packageId)
+    const requiresApproval = !plan.plugin.approvedPackages.has(packageId)
     attempt.approvalRequestId = requestId
     attempt.requiresApproval = requiresApproval
     attempt.status = requiresApproval ? 'awaiting-approval' : 'starting-host'
@@ -297,6 +302,7 @@ export class DynamicCordisRunnerService extends TypertRemoteService {
       name: plan.definition.name,
       purpose: plan.definition.purpose,
       requiresApproval,
+      hasClientHalf: plan.definition.clientCode !== undefined,
     })
     return {
       ok: true,
@@ -318,7 +324,6 @@ export class DynamicCordisRunnerService extends TypertRemoteService {
    * @param packageId - Immutable Package version to activate.
    * @param mode - Whether to run the current version or switch versions.
    * @param requestId - Model-driven request identity, or null for a direct user gesture.
-   * @param approveFutureVersions - Whether this approval covers later Packages of the same Plugin.
    * @returns The exact Host activation or a failure message.
    */
   @Remote('runHostHalf')
@@ -328,7 +333,6 @@ export class DynamicCordisRunnerService extends TypertRemoteService {
     packageId: CordisDynamicPackageId,
     mode: CordisDynamicRunMode,
     requestId: ApprovalRequestId | null,
-    approveFutureVersions: boolean,
   ): Promise<DynamicCordisHostHalfResult> {
     const plan = this.resolvePlan(agent, pluginId, packageId, mode, requestId === null)
     if (!plan.ok) return { ok: false, message: plan.response.message }
@@ -340,15 +344,15 @@ export class DynamicCordisRunnerService extends TypertRemoteService {
       }
       const latest = plan.plugin.latestRun
       const expectedStatus = pending.requiresApproval ? 'awaiting-approval' : 'starting-host'
+      // Besides the expected state, only a run already waiting for its browser half
+      // may be answered again (a reloaded page re-attaching); a failed, stopped, or
+      // settled attempt never re-runs on the strength of the old decision.
       if (latest === undefined || latest.pluginRunId !== pending.pluginRunId
-        || (latest.status !== expectedStatus && (!pending.requiresApproval && latest.status !== 'client-pending'))) {
+        || (latest.status !== expectedStatus && latest.status !== 'client-pending')) {
         return { ok: false, message: `run request "${requestId}" no longer identifies the latest run of ${pluginId}` }
       }
       attempt = latest
-      if (pending.requiresApproval) {
-        plan.plugin.approvedClientPackages.add(packageId)
-        if (approveFutureVersions) plan.plugin.clientVersionUpdatesApproved = true
-      }
+      if (pending.requiresApproval) plan.plugin.approvedPackages.add(packageId)
     } else {
       const pending = this.registry.pendingRequestFor(pluginId)
       if (pending !== undefined) return { ok: false, message: `dynamic plugin "${pluginId}" has pending run request ${pending}` }
@@ -361,7 +365,7 @@ export class DynamicCordisRunnerService extends TypertRemoteService {
         plan.plugin.nextPackageId = packageId
         plan.plugin.latestRun = attempt
       }
-      if (plan.definition.clientCode !== undefined) plan.plugin.approvedClientPackages.add(packageId)
+      plan.plugin.approvedPackages.add(packageId)
     }
     const attaching = attempt.pluginRunId === plan.plugin.run?.pluginRunId
     if (!attaching) {
@@ -370,6 +374,20 @@ export class DynamicCordisRunnerService extends TypertRemoteService {
     }
     const started = await this.activate(plan, requestId ?? undefined, attaching, attempt)
     if (!started.ok) this.failAttempt(plan.plugin, attempt, 'host-load', started)
+    // A request is over once its host half fails, and a host-only request once its
+    // host half is up, so both settle here rather than waiting for a page answer: a
+    // page that reloads in between could never answer, and the plugin would stay
+    // transition-in-flight. A started browser-bearing run still waits for its page.
+    if (requestId !== null && (!started.ok || plan.definition.clientCode === undefined)) {
+      await this.resolveRequestRun(requestId, started.ok
+        ? { ok: true, pluginRunId: started.pluginRunId }
+        : {
+          ok: false,
+          reason: 'host-half-failed',
+          message: started.message,
+          ...started.stack === undefined ? {} : { stack: started.stack },
+        })
+    }
     return started
   }
 
@@ -926,7 +944,8 @@ export class DynamicCordisRunnerService extends TypertRemoteService {
         if (attempt !== undefined) {
           attempt.status = 'rejected'
           attempt.error = this.diagnostic(plugin, attempt, 'approval', resolution.message ?? 'the run request was declined')
-          attempt.client = { status: 'stopped', waitingFor: [] }
+          if (attempt.host.status !== 'absent') attempt.host = { status: 'stopped', waitingFor: [] }
+          if (attempt.client.status !== 'absent') attempt.client = { status: 'stopped', waitingFor: [] }
         }
         return { ok: false, reason: 'rejected', message: resolution.message ?? 'the run request was declined' }
       }
@@ -936,7 +955,9 @@ export class DynamicCordisRunnerService extends TypertRemoteService {
         && (requestId === undefined || run.startedForRequest === requestId)
         && resolution.startedHere !== false
       if (ownsRun) await this.retract(plugin)
-      if (attempt !== undefined && (resolution.pluginRunId === undefined || attempt.pluginRunId === resolution.pluginRunId)) {
+      // An attempt that already failed keeps the diagnostic of where it failed.
+      if (attempt !== undefined && attempt.status !== 'failed'
+        && (resolution.pluginRunId === undefined || attempt.pluginRunId === resolution.pluginRunId)) {
         this.failAttempt(
           plugin,
           attempt,
@@ -958,7 +979,9 @@ export class DynamicCordisRunnerService extends TypertRemoteService {
     if (run === undefined || run.pluginRunId !== resolution.pluginRunId) {
       return { ok: false, reason: 'client-half-failed', message: `activation "${resolution.pluginRunId}" is no longer active` }
     }
-    if (attempt !== undefined && attempt.pluginRunId === run.pluginRunId) {
+    // A host-only Package keeps its absent Client half: the page's answer only
+    // confirms that the approved host half came up.
+    if (attempt !== undefined && attempt.pluginRunId === run.pluginRunId && attempt.client.status !== 'absent') {
       attempt.client = {
         status: resolution.waitingFor === undefined || resolution.waitingFor.length === 0 ? 'running' : 'waiting',
         waitingFor: resolution.waitingFor ?? [],

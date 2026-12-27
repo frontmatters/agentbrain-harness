@@ -14,7 +14,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, extname, join, resolve } from 'node:path'
 import { Document, parseDocument } from 'yaml'
 import { withFileLock, writeFileAtomic } from '@agentbrain-harness/atomic-write'
-import { canonicalizeWatchPath, resolveDshHome } from '@agentbrain-harness/home-paths'
+import { canonicalizeWatchPath, resolveAbhHome } from '@agentbrain-harness/home-paths'
 import { SettingsProvider, deepEqualJson, type SettingsNamespace } from '@agentbrain-harness/settings'
 
 /** Plugin config: file location and hot-reload behavior. */
@@ -53,7 +53,7 @@ interface ResolvedSpec {
  * @returns the resolved file location, format, and watch behavior.
  */
 export function resolveSpec(config: Config): ResolvedSpec {
-  const filename = resolve(config.path ?? join(resolveDshHome(config.abhHome), 'settings.yaml'))
+  const filename = resolve(config.path ?? join(resolveAbhHome(config.abhHome), 'settings.yaml'))
   const format = FORMATS[extname(filename)]
   if (format === undefined) {
     throw new Error(`settings-file: extension "${extname(filename)}" is not supported (use .yaml, .yml, or .json)`)
@@ -243,6 +243,13 @@ export class FileSettingsProvider extends SettingsProvider {
         },
       })
       : undefined
+    const reportWatcherError = (error: unknown): void => {
+      // A watcher error after disposal is not actionable: the file is going
+      // away with this provider, and logging it would be noise.
+      if (this.closed) return
+      this.ctx.logger.warn('settings-file: watcher error on %s', this.spec.filename)
+      this.ctx.logger.warn(error)
+    }
     if (watcher !== undefined) {
       watcher.on('all', () => {
         if (this.closed) return
@@ -255,15 +262,17 @@ export class FileSettingsProvider extends SettingsProvider {
         if (this.closed) return
         this.queueRefresh()
       })
-      watcher.on('error', (error) => {
-        this.ctx.logger.warn('settings-file: watcher error on %s', this.spec.filename)
-        this.ctx.logger.warn(error)
-      })
+      watcher.on('error', reportWatcherError)
     }
     yield async () => {
       // Quiesce every operation chain, even when no watcher is configured.
       this.closed = true
-      await watcher?.close()
+      // `close()` drops every listener but leaves a scheduled write-settle
+      // poll whose late 'error' would be rethrown as an uncaught exception;
+      // re-attach across the close (same discipline as credentials-local).
+      const closed = watcher?.close()
+      watcher?.on('error', reportWatcherError)
+      await closed
       await this.operations
     }
   }

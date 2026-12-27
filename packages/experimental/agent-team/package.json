@@ -1,7 +1,7 @@
 {
   "name": "@agentbrain-harness/experimental-agent-team",
   "description": "Implicit-root Agent Teams roster, durable peer mailbox, and shared task DAG",
-  "version": "0.1.0-rc.12",
+  "version": "0.1.2",
   "private": true,
   "repository": {
     "type": "git",
@@ -31,23 +31,24 @@
   "license": "MIT",
   "dependencies": {
     "@agentbrain-harness/schemastery": "workspace:^",
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   },
   "peerDependencies": {
     "@agentbrain-harness/agent": "workspace:^",
     "@agentbrain-harness/brand": "workspace:^",
+    "@agentbrain-harness/cordis": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",
     "@agentbrain-harness/llm": "workspace:^",
     "@agentbrain-harness/session": "workspace:^",
     "@agentbrain-harness/session-persistence": "workspace:^",
-    "@agentbrain-harness/subagent": "workspace:^",
-    "@agentbrain-harness/cordis": "workspace:^"
+    "@agentbrain-harness/subagent": "workspace:^"
   },
   "devDependencies": {
     "@agentbrain-harness/agent": "workspace:^",
     "@agentbrain-harness/agent-loop": "workspace:^",
     "@agentbrain-harness/agent-loop-testkit": "workspace:^",
     "@agentbrain-harness/brand": "workspace:^",
+    "@agentbrain-harness/cordis": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",
     "@agentbrain-harness/llm": "workspace:^",
     "@agentbrain-harness/session": "workspace:^",
@@ -56,7 +57,6 @@
     "@agentbrain-harness/session-persistence-sqlite": "workspace:^",
     "@agentbrain-harness/subagent": "workspace:^",
     "@agentbrain-harness/subagent-fork-in-process": "workspace:^",
-    "@agentbrain-harness/subagent-spawn-in-process": "workspace:^",
-    "@agentbrain-harness/cordis": "workspace:^"
+    "@agentbrain-harness/subagent-spawn-in-process": "workspace:^"
   }
 }

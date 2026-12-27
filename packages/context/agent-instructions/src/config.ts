@@ -6,7 +6,7 @@
 
 import { relative } from 'node:path'
 import z from '@agentbrain-harness/schemastery'
-import { resolveDshHome } from '@agentbrain-harness/home-paths'
+import { resolveAbhHome } from '@agentbrain-harness/home-paths'
 
 const DEFAULT_PROJECT_ROOT_MARKERS = ['.git'] as const
 const DEFAULT_INSTRUCTION_FILE_CANDIDATES = ['AGENTS.md', 'CLAUDE.md'] as const
@@ -103,7 +103,7 @@ export function resolveDiscoveryConfig(
   config: Pick<Config, 'abhHome' | 'projectRootMarkers' | 'instructionFileCandidates' | 'localInstructionFileCandidates'>,
 ): ResolvedDiscoveryConfig {
   return {
-    abhHome: resolveDshHome(config.abhHome),
+    abhHome: resolveAbhHome(config.abhHome),
     projectRootMarkers: config.projectRootMarkers ?? [...DEFAULT_PROJECT_ROOT_MARKERS],
     instructionFileCandidates: resolveInstructionFileCandidates(
       config.instructionFileCandidates,

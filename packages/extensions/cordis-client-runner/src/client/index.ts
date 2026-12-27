@@ -82,12 +82,12 @@ export interface CordisRunnerFace {
    */
   reconcileApprovals(rows: readonly DynamicCordisInventoryRow[]): void
   /**
-   * Answer one run request with "run it" and drive both halves.
+   * Answer one run request with "run it" and drive its halves. The decision
+   * covers this one Package; a host-only Package stops after its host half.
    * @param requestId - the request being answered; unknown or settled ids are a no-op.
-   * @param approveFutureVersions - whether this decision covers later Packages of the same Plugin.
    * @returns after the orchestration settled.
    */
-  approve(requestId: ApprovalRequestId, approveFutureVersions: boolean): Promise<void>
+  approve(requestId: ApprovalRequestId): Promise<void>
   /**
    * Answer one run request with "do not run it".
    * @param requestId - the request being answered; unknown or settled ids are a no-op.
@@ -250,10 +250,8 @@ export function apply(ctx: Context): void {
       // The seam names business payloads only, so a carrier failure is folded
       // here into whatever each verb already does with one: the short-circuit
       // message for a start, a throw where the caller has a catch of its own.
-      runHostHalf: async (agentId, pluginId, packageId, mode, requestId, approveFutureVersions) => {
-        const answered = await ctx.remote.dynamicCordisRunner.runHostHalf(
-          agentId, pluginId, packageId, mode, requestId, approveFutureVersions,
-        )
+      runHostHalf: async (agentId, pluginId, packageId, mode, requestId) => {
+        const answered = await ctx.remote.dynamicCordisRunner.runHostHalf(agentId, pluginId, packageId, mode, requestId)
         return answered.ok ? answered.value : { ok: false, message: `${answered.error.code}: ${answered.error.message}` }
       },
       getClientCode: async (agentId, pluginId, pluginRunId) => {
@@ -280,7 +278,7 @@ export function apply(ctx: Context): void {
     lastRunError: orchestrator.lastRunError,
     renderFailures: runner.renderFailures,
     reconcileApprovals: (rows) => { orchestrator.reconcileApprovals(rows) },
-    approve: (requestId, approveFutureVersions) => orchestrator.approve(requestId, approveFutureVersions),
+    approve: requestId => orchestrator.approve(requestId),
     decline: requestId => orchestrator.decline(requestId),
     startUserRun: request => orchestrator.startUserRun(request),
     subscribe: fn => runner.subscribe(fn),

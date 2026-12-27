@@ -28,7 +28,22 @@ Then the manual steps below, and `--verify` to prove nothing upstream-named surv
 | Home directory | `~/.dsh` | `~/.abh` |
 | Manifest key | `"dsh": { bundle, profile }` | `"abh": { … }` |
 | Identifiers | `dshHome`, `DshEnvironment` | `abhHome`, `AbhEnvironment` |
+| Inner camelCase segment | `resolveDshHome`, `isInternalDsh` | `resolveAbhHome`, `isInternalAbh` |
+| Snake and dunder tokens | `__dsh_main__`, `$dsh_e2b_env`, `__dshWebServer` | `__abh_main__`, `$abh_e2b_env`, `__abhWebServer` |
+| Trailing kebab value | `project-dsh`, `user-dsh` | `project-abh`, `user-abh` |
+| Rollup virtual ids | `'\0dsh-css:'` | `'\0abh-css:'` |
 | Product name | `DeepSeek Harness` | `agentBrain Harness` |
+| SDK classes | `DeepSeekHarness`, `DeepSeekHarnessConfig` | `AgentBrainHarness`, `AgentBrainHarnessConfig` |
+| Repository | `github.com/deepseek-ai/deepseek-harness` | `github.com/frontmatters/agentbrain-harness` |
+| Python packages | `deepseek_harness`, `deepseek_harness_runtime` | `agentbrain_harness`, `agentbrain_harness_runtime` |
+
+`--verify` checks file names as well as contents: a directory whose files were already rewritten still fails it while its own name carries the upstream brand.
+
+`python3 rebrand/test_rules.py` pins every rule against its upstream forms and against the names that must survive (vendor, `handshake`, archived links). Add a case there with every new rule.
+
+## Deliberate survivors: `rebrand:keep`
+
+A line containing `rebrand:keep` is preserved whole by `--apply` and passes `--verify`. It exists for deprecated aliases of names a published release carried (`resolveDshHome`, `DeepSeekHarness`) and for read-compat of persisted values (`project-dsh`). Each such line is part of the fork's patch series, not of the regenerated base; `git grep rebrand:keep` lists them.
 
 ## What is deliberately never rewritten
 

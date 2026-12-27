@@ -8,7 +8,7 @@ import { StrictMode } from 'react'
 import { cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import type * as Md from 'mdast'
-import { MarkdownText } from '@agentbrain-harness/client-ui-primitives'
+import { MarkdownImagePolicyProvider, MarkdownText } from '@agentbrain-harness/client-ui-primitives'
 import {
   collectReferenceTargets, createReferenceTargets, renderBlocks, renderFootnoteSection,
 } from '../src/markdown/render.tsx'
@@ -27,9 +27,15 @@ function makeContext(): MarkdownRenderContext {
   }
 }
 
+// example.com is trusted here so image arms render their <img> directly;
+// the click-to-load arm has its own spec (markdown-remote-images).
+const TRUST_EXAMPLE = { trustedHosts: ['example.com'] }
+
 function renderNodes(nodes: Md.RootContent[], context = makeContext()): HTMLElement {
   const { container } = render(
-    <div>{renderBlocks(nodes.map((node, key) => ({ node, key })), context)}</div>,
+    <MarkdownImagePolicyProvider policy={TRUST_EXAMPLE}>
+      <div>{renderBlocks(nodes.map((node, key) => ({ node, key })), context)}</div>
+    </MarkdownImagePolicyProvider>,
   )
   return container
 }

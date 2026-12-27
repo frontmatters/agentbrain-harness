@@ -1,7 +1,7 @@
 {
   "name": "@agentbrain-harness/session-projection",
   "description": "Session-projection seam: the merge-extensible projection type table, the provider contract, and the ctx.sessionProjections registry serving whole current values of log-derived per-session state",
-  "version": "0.1.0-rc.12",
+  "version": "0.1.2",
   "publishConfig": {
     "access": "public"
   },
@@ -37,16 +37,16 @@
   ],
   "license": "MIT",
   "dependencies": {
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   },
   "peerDependencies": {
+    "@agentbrain-harness/cordis": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",
-    "@agentbrain-harness/session": "workspace:^",
-    "@agentbrain-harness/cordis": "workspace:^"
+    "@agentbrain-harness/session": "workspace:^"
   },
   "devDependencies": {
+    "@agentbrain-harness/cordis": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",
-    "@agentbrain-harness/session": "workspace:^",
-    "@agentbrain-harness/cordis": "workspace:^"
+    "@agentbrain-harness/session": "workspace:^"
   }
 }

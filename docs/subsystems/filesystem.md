@@ -357,9 +357,13 @@ abstract lstat(path: string, opts?: { cwd?: string }, signal?: AbortSignal): Pro
  * Read the whole regular text file as a single decoded string.
  * @param target - the resolved target to read.
  * @param signal - aborts the read.
+ * @param sandboxPolicy - the per-call mode and workspace root this read
+ *   runs under; a sandboxing backend refuses secret paths unless the mode is
+ *   `danger-full-access`, the bare backend ignores it. Omit to leave the
+ *   backend its own default.
  * @returns the full decoded UTF-8 content.
  */
-abstract readText(target: FsTarget, signal?: AbortSignal): Promise<string>
+abstract readText(target: FsTarget, signal?: AbortSignal, sandboxPolicy?: SandboxExecutionPolicy): Promise<string>
 
 /**
  * Stream the whole regular text file as decoded text chunks (same text
@@ -368,9 +372,13 @@ abstract readText(target: FsTarget, signal?: AbortSignal): Promise<string>
  * touches raw bytes.
  * @param target - the resolved target to read.
  * @param signal - aborts the stream, including between chunks.
+ * @param sandboxPolicy - the per-call mode and workspace root this read
+ *   runs under; a sandboxing backend refuses secret paths unless the mode is
+ *   `danger-full-access`, the bare backend ignores it. Omit to leave the
+ *   backend its own default.
  * @returns the chunk iterable, decoded and validated like {@link readText}.
  */
-abstract streamText(target: FsTarget, signal?: AbortSignal): Promise<AsyncIterable<string>>
+abstract streamText(target: FsTarget, signal?: AbortSignal, sandboxPolicy?: SandboxExecutionPolicy): Promise<AsyncIterable<string>>
 
 /**
  * Read the whole regular file as raw bytes with no decoding or binary
@@ -380,18 +388,26 @@ abstract streamText(target: FsTarget, signal?: AbortSignal): Promise<AsyncIterab
  * @param target - the resolved target to read.
  * @param signal - aborts the read.
  * @param maxBytes - inclusive byte cap on the complete content.
+ * @param sandboxPolicy - the per-call mode and workspace root this read
+ *   runs under; a sandboxing backend refuses secret paths unless the mode is
+ *   `danger-full-access`, the bare backend ignores it. Omit to leave the
+ *   backend its own default.
  * @returns the full raw content, at most `maxBytes` long.
  */
-abstract readBytes(target: FsTarget, signal: AbortSignal | undefined, maxBytes: number): Promise<Uint8Array>
+abstract readBytes( target: FsTarget, signal: AbortSignal | undefined, maxBytes: number, sandboxPolicy?: SandboxExecutionPolicy, ): Promise<Uint8Array>
 
 /**
  * List direct children of a directory in stable name order. Returns resolved
  * child targets plus cheap metadata only; never reads file contents.
  * @param target - the resolved directory target.
  * @param signal - aborts the listing.
+ * @param sandboxPolicy - the per-call mode and workspace root this read
+ *   runs under; a sandboxing backend refuses secret paths unless the mode is
+ *   `danger-full-access`, the bare backend ignores it. Omit to leave the
+ *   backend its own default.
  * @returns one entry per direct child, in stable name order.
  */
-abstract listDir(target: FsTarget, signal?: AbortSignal): Promise<FsDirEntry[]>
+abstract listDir(target: FsTarget, signal?: AbortSignal, sandboxPolicy?: SandboxExecutionPolicy): Promise<FsDirEntry[]>
 
 /**
  * Atomically create or replace UTF-8 text. `expected` guards intent and

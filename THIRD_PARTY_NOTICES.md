@@ -5,7 +5,7 @@
 
 agentBrain Harness is licensed under [MIT](LICENSE). It depends on the third-party software listed below. Each project remains under its own license; nothing in this file changes those terms.
 
-This file lists **direct** dependencies declared by the workspace and the explicitly disclosed official Claude Code platform payload closure. It is generated from the workspace manifests by `scripts/gen-third-party-notices.ts`: a pre-commit hook regenerates it whenever a staged file changes one of its inputs, and `scripts/gen-third-party-notices.spec.ts` asserts in the test lane that the committed bytes match. Deleting a manifest runs no hook, so that case is caught by the assertion instead. Run `pnpm run verify-third-party-notices` for the standalone check.
+This file lists **direct** dependencies declared by the workspace and two explicitly disclosed sets of platform payloads: the official Claude Code payload closure and the prebuilt native payloads of `sharp`. It is generated from the workspace manifests by `scripts/gen-third-party-notices.ts`: a pre-commit hook regenerates it whenever a staged file changes one of its inputs, and `scripts/gen-third-party-notices.spec.ts` asserts in the test lane that the committed bytes match. Deleting a manifest runs no hook, so that case is caught by the assertion instead. Run `pnpm run verify-third-party-notices` for the standalone check.
 
 The complete npm transitive closure, including the Landlock launcher workspace, is recorded with exact pinned versions in [`pnpm-lock.yaml`](pnpm-lock.yaml) — inspect it with `pnpm licenses list`. The Python closure is recorded separately in [`python/sdk/uv.lock`](python/sdk/uv.lock).
 
@@ -114,6 +114,40 @@ The installed SDK 0.3.220 declares the following optional platform packages. Eac
 | [`@anthropic-ai/claude-agent-sdk-linux-x64-musl`](https://www.npmjs.com/package/@anthropic-ai/claude-agent-sdk-linux-x64-musl) | 0.3.220 | SEE LICENSE IN LICENSE.md |
 | [`@anthropic-ai/claude-agent-sdk-win32-arm64`](https://www.npmjs.com/package/@anthropic-ai/claude-agent-sdk-win32-arm64) | 0.3.220 | SEE LICENSE IN LICENSE.md |
 | [`@anthropic-ai/claude-agent-sdk-win32-x64`](https://www.npmjs.com/package/@anthropic-ai/claude-agent-sdk-win32-x64) | 0.3.220 | SEE LICENSE IN LICENSE.md |
+
+## Prebuilt native payloads of `sharp`
+
+`sharp` (Apache-2.0) is listed in the runtime table above. It installs its native code as platform packages declared through `optionalDependencies`; a package manager installs only the ones matching the host. The installed sharp 0.35.6 declares the packages below. Identities and versions come from its manifest; the declared license is assigned per package family and verified against the payloads installed for the current host.
+
+| Optional platform package | Version | Declared license |
+| --- | --- | --- |
+| [`@img/sharp-darwin-arm64`](https://www.npmjs.com/package/@img/sharp-darwin-arm64) | 0.35.6 | Apache-2.0 |
+| [`@img/sharp-darwin-x64`](https://www.npmjs.com/package/@img/sharp-darwin-x64) | 0.35.6 | Apache-2.0 |
+| [`@img/sharp-freebsd-wasm32`](https://www.npmjs.com/package/@img/sharp-freebsd-wasm32) | 0.35.6 | Apache-2.0 |
+| [`@img/sharp-libvips-darwin-arm64`](https://www.npmjs.com/package/@img/sharp-libvips-darwin-arm64) | 1.3.5 | LGPL-3.0-or-later |
+| [`@img/sharp-libvips-darwin-x64`](https://www.npmjs.com/package/@img/sharp-libvips-darwin-x64) | 1.3.5 | LGPL-3.0-or-later |
+| [`@img/sharp-libvips-linux-arm`](https://www.npmjs.com/package/@img/sharp-libvips-linux-arm) | 1.3.5 | LGPL-3.0-or-later |
+| [`@img/sharp-libvips-linux-arm64`](https://www.npmjs.com/package/@img/sharp-libvips-linux-arm64) | 1.3.5 | LGPL-3.0-or-later |
+| [`@img/sharp-libvips-linux-ppc64`](https://www.npmjs.com/package/@img/sharp-libvips-linux-ppc64) | 1.3.5 | LGPL-3.0-or-later |
+| [`@img/sharp-libvips-linux-riscv64`](https://www.npmjs.com/package/@img/sharp-libvips-linux-riscv64) | 1.3.5 | LGPL-3.0-or-later |
+| [`@img/sharp-libvips-linux-s390x`](https://www.npmjs.com/package/@img/sharp-libvips-linux-s390x) | 1.3.5 | LGPL-3.0-or-later |
+| [`@img/sharp-libvips-linux-x64`](https://www.npmjs.com/package/@img/sharp-libvips-linux-x64) | 1.3.5 | LGPL-3.0-or-later |
+| [`@img/sharp-libvips-linuxmusl-arm64`](https://www.npmjs.com/package/@img/sharp-libvips-linuxmusl-arm64) | 1.3.5 | LGPL-3.0-or-later |
+| [`@img/sharp-libvips-linuxmusl-x64`](https://www.npmjs.com/package/@img/sharp-libvips-linuxmusl-x64) | 1.3.5 | LGPL-3.0-or-later |
+| [`@img/sharp-linux-arm`](https://www.npmjs.com/package/@img/sharp-linux-arm) | 0.35.6 | Apache-2.0 |
+| [`@img/sharp-linux-arm64`](https://www.npmjs.com/package/@img/sharp-linux-arm64) | 0.35.6 | Apache-2.0 |
+| [`@img/sharp-linux-ppc64`](https://www.npmjs.com/package/@img/sharp-linux-ppc64) | 0.35.6 | Apache-2.0 |
+| [`@img/sharp-linux-riscv64`](https://www.npmjs.com/package/@img/sharp-linux-riscv64) | 0.35.6 | Apache-2.0 |
+| [`@img/sharp-linux-s390x`](https://www.npmjs.com/package/@img/sharp-linux-s390x) | 0.35.6 | Apache-2.0 |
+| [`@img/sharp-linux-x64`](https://www.npmjs.com/package/@img/sharp-linux-x64) | 0.35.6 | Apache-2.0 |
+| [`@img/sharp-linuxmusl-arm64`](https://www.npmjs.com/package/@img/sharp-linuxmusl-arm64) | 0.35.6 | Apache-2.0 |
+| [`@img/sharp-linuxmusl-x64`](https://www.npmjs.com/package/@img/sharp-linuxmusl-x64) | 0.35.6 | Apache-2.0 |
+| [`@img/sharp-webcontainers-wasm32`](https://www.npmjs.com/package/@img/sharp-webcontainers-wasm32) | 0.35.6 | Apache-2.0 |
+| [`@img/sharp-win32-arm64`](https://www.npmjs.com/package/@img/sharp-win32-arm64) | 0.35.6 | Apache-2.0 AND LGPL-3.0-or-later |
+| [`@img/sharp-win32-ia32`](https://www.npmjs.com/package/@img/sharp-win32-ia32) | 0.35.6 | Apache-2.0 AND LGPL-3.0-or-later |
+| [`@img/sharp-win32-x64`](https://www.npmjs.com/package/@img/sharp-win32-x64) | 0.35.6 | Apache-2.0 AND LGPL-3.0-or-later |
+
+The `@img/sharp-libvips-*` packages contain prebuilt shared libraries of [libvips](https://github.com/libvips/libvips) and the libraries it depends on; the `@img/sharp-win32-*` packages carry the same libraries as DLLs next to the binding. libvips is licensed under the GNU Lesser General Public License, version 3 or later ([LGPL-3.0](https://www.gnu.org/licenses/lgpl-3.0.html), which supplements the [GPL-3.0](https://www.gnu.org/licenses/gpl-3.0.html)). sharp's native binding links libvips dynamically, and agentBrain Harness uses these libraries unmodified, as published by the sharp project. The shared library can be replaced with another compatible libvips build, for example a system-installed libvips when sharp is built from source. The libvips source code is available at <https://github.com/libvips/libvips>; the scripts that build the prebuilt packages are at <https://github.com/lovell/sharp-libvips>. The `*-wasm32` packages instead depend on `@img/sharp-wasm32`, which compiles libvips into a WebAssembly module (declared Apache-2.0 AND LGPL-3.0-or-later AND MIT).
 
 
 ## Development-only npm dependencies

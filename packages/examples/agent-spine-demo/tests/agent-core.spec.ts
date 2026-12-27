@@ -63,7 +63,7 @@ async function composePrefix(ctx: Context, cwd: string): Promise<Message[]> {
  * bin smokes; here we assert the composition + config forwarding.
  */
 async function mount(config: agentCore.Config, withBash = false): Promise<Context> {
-  const oldDshHome = process.env.ABH_HOME
+  const oldAbhHome = process.env.ABH_HOME
   const oldAgentsHome = process.env.ABH_AGENTS_HOME
   const oldAgentBrainDir = process.env.AGENTBRAIN_DIR
   process.env.ABH_HOME = await mkdtemp(join(tmpdir(), 'abh-agent-spine-demo-home-'))
@@ -85,10 +85,10 @@ async function mount(config: agentCore.Config, withBash = false): Promise<Contex
     await new Promise(resolve => setTimeout(resolve, 50))
     return ctx
   } finally {
-    if (oldDshHome === undefined) {
+    if (oldAbhHome === undefined) {
       delete process.env.ABH_HOME
     } else {
-      process.env.ABH_HOME = oldDshHome
+      process.env.ABH_HOME = oldAbhHome
     }
     if (oldAgentsHome === undefined) {
       delete process.env.ABH_AGENTS_HOME
@@ -104,7 +104,7 @@ async function mount(config: agentCore.Config, withBash = false): Promise<Contex
 }
 
 async function withIsolatedSkillHomes<T>(run: () => Promise<T>): Promise<T> {
-  const oldDshHome = process.env.ABH_HOME
+  const oldAbhHome = process.env.ABH_HOME
   const oldAgentsHome = process.env.ABH_AGENTS_HOME
   const oldAgentBrainDir = process.env.AGENTBRAIN_DIR
   process.env.ABH_HOME = await mkdtemp(join(tmpdir(), 'abh-agent-spine-demo-home-'))
@@ -113,10 +113,10 @@ async function withIsolatedSkillHomes<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run()
   } finally {
-    if (oldDshHome === undefined) {
+    if (oldAbhHome === undefined) {
       delete process.env.ABH_HOME
     } else {
-      process.env.ABH_HOME = oldDshHome
+      process.env.ABH_HOME = oldAbhHome
     }
     if (oldAgentsHome === undefined) {
       delete process.env.ABH_AGENTS_HOME

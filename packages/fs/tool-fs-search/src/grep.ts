@@ -18,7 +18,7 @@ import type { RetainedItems } from '@agentbrain-harness/output-retention'
 import type { SpillRef } from '@agentbrain-harness/spill'
 import type {} from '@agentbrain-harness/system-prompt'
 import type { GrepMatch } from './search-core.ts'
-import { SearchError, previewLine, retainGrepMatches, runRipgrep, toWorkdirRelative, trySaveFormattedResult } from './search-core.ts'
+import { SearchError, previewLine, retainGrepMatches, runRipgrep, secretPathFilter, toWorkdirRelative, trySaveFormattedResult } from './search-core.ts'
 import { grepSearchMeta, searchViewFromMeta } from './presentation.ts'
 import { acceptedDirectCallValue } from './direct-call.ts'
 
@@ -322,8 +322,10 @@ export function applyGrepTool(ctx: Context, caps: GrepToolCaps): void {
       const run = await runRipgrep(ctx, exec, 'grep', buildGrepCommand(input), caps.rawOutputMaxBytes, caps.graceMs, caps.stderrMaxBytes)
       if (run.noMatches) return { matches: [] }
 
+      const isSecret = secretPathFilter(ctx, exec, run.workdir)
       const all: GrepMatch[] = []
       for (const raw of parseGrepMatches(run.stdout)) {
+        if (isSecret !== undefined && await isSecret(raw.path)) continue
         const match: GrepMatch = {
           path: toWorkdirRelative(raw.path, run.workdir),
           lineNumber: raw.lineNumber,

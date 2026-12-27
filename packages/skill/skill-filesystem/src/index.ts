@@ -19,7 +19,7 @@ import z from '@agentbrain-harness/schemastery'
 import type Schema from '@agentbrain-harness/schemastery'
 import { parse as parseYaml } from 'yaml'
 import type { FileSystem, FsDirEntry, FsTarget } from '@agentbrain-harness/fs'
-import { canonicalizeWatchPath, resolveAgentBrainHome, resolveDshHome } from '@agentbrain-harness/home-paths'
+import { canonicalizeWatchPath, resolveAgentBrainHome, resolveAbhHome } from '@agentbrain-harness/home-paths'
 import {
   BUNDLED_SKILL_RANK,
   isSkillName,
@@ -171,7 +171,7 @@ export class FileSystemSkillProvider implements SkillProvider {
   ) {
     this.name = config.providerName ?? 'filesystem'
     this.includeDefaultRoots = config.includeDefaultRoots ?? true
-    this.abhHome = resolveDshHome(config.abhHome)
+    this.abhHome = resolveAbhHome(config.abhHome)
     this.agentsHome = resolve(config.agentsHome ?? process.env.ABH_AGENTS_HOME ?? join(homedir(), '.agents'))
     this.agentBrainHome = resolveAgentBrainHome(config.agentBrainHome)
     this.includeAgentBrainRoots = config.includeAgentBrainRoots ?? true
@@ -257,7 +257,7 @@ export class FileSystemSkillProvider implements SkillProvider {
     if (this.includeDefaultRoots && cwd !== undefined) {
       const projectRoot = await findProjectRoot(resolve(cwd), optionalFileSystem(this.ctx))
       roots.push(
-        { path: join(projectRoot, '.abh/skills'), source: 'project-dsh', rank: PROJECT_ABH_RANK, projectRoot },
+        { path: join(projectRoot, '.abh/skills'), source: 'project-abh', rank: PROJECT_ABH_RANK, projectRoot },
         { path: join(projectRoot, '.agents/skills'), source: 'project-agents', rank: PROJECT_AGENTS_RANK, projectRoot },
       )
     }
@@ -269,7 +269,7 @@ export class FileSystemSkillProvider implements SkillProvider {
     roots.push(...this.customSkillDirs.map(path => ({ path, source: 'custom' as const, rank: CUSTOM_RANK })))
     if (this.includeDefaultRoots) {
       roots.push(
-        { path: join(this.abhHome, 'skills'), source: 'user-dsh', rank: USER_ABH_RANK, skipSystem: true },
+        { path: join(this.abhHome, 'skills'), source: 'user-abh', rank: USER_ABH_RANK, skipSystem: true },
       )
     }
     if (this.includeAgentBrainRoots && this.includeDefaultRoots) {

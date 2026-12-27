@@ -130,6 +130,24 @@ describe('ensureSingleWebInstance', () => {
     expect(terminated).toEqual([])
     expect(parseWebPort(args)).toBe(3081)
   })
+
+  it('names the cookie authority and never a launch token in its status lines or lock', async () => {
+    const lines: string[] = []
+    const { deps, files } = mock({
+      isAlive: () => true,
+      isTTY: false,
+      isPortFree: async port => port === 3081,
+      log: (message) => { lines.push(message) },
+    })
+    files.set(webLockPath(), JSON.stringify({ pid: 4242, port: 3080 }))
+    await ensureSingleWebInstance([], deps)
+    expect(lines).toEqual([
+      'abh web already running (PID 4242, http://127.0.0.1:3080); starting on port 3081 instead '
+      + '(no terminal to confirm a stop). Open the sign-in URL this instance prints.',
+    ])
+    expect(JSON.parse(files.get(webLockPath())!)).toEqual({ pid: process.pid, port: 3081 })
+    expect([...lines, ...files.values()].join('\n')).not.toMatch(/token|localhost/u)
+  })
 })
 
 describe('realWebLockDeps', () => {

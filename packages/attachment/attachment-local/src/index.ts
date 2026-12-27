@@ -5,7 +5,7 @@ import { Context } from '@agentbrain-harness/cordis'
 import z from '@agentbrain-harness/schemastery'
 import { AttachmentStore } from '@agentbrain-harness/attachment'
 import type { ImageAttachmentLimits, ImageAttachmentRef, SaveImageAttachment, StoredImageAttachment } from '@agentbrain-harness/attachment'
-import { resolveDshHome } from '@agentbrain-harness/home-paths'
+import { resolveAbhHome } from '@agentbrain-harness/home-paths'
 import { readImageFile, saveImageFile, validateImageFile } from './store.ts'
 
 export { readImageFile, saveImageFile, validateImageFile } from './store.ts'
@@ -60,7 +60,7 @@ export class LocalAttachmentStore extends AttachmentStore {
 
   constructor(ctx: Context, config: Config) {
     super(ctx)
-    this.root = resolve(join(resolveDshHome(config.abhHome), 'attachments', 'v1'))
+    this.root = resolve(join(resolveAbhHome(config.abhHome), 'attachments', 'v1'))
     this.imageLimits = Object.freeze({
       maxImageBytes: config.maxImageBytes ?? DEFAULT_MAX_IMAGE_BYTES,
       maxImagesPerMessage: config.maxImagesPerMessage ?? DEFAULT_MAX_IMAGES_PER_MESSAGE,

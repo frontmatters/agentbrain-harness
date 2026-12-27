@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { PassThrough } from 'node:stream'
 import { Context } from '@agentbrain-harness/cordis'
 import { scrubbedParentEnv, SubprocessRuntime } from '@agentbrain-harness/subprocess'
@@ -73,6 +73,32 @@ describe('SubprocessRuntime seam', () => {
     await ctx.plugin(StubSubprocessRuntime)
     class SecondService extends StubSubprocessRuntime {}
     await expect(ctx.plugin(SecondService)).rejects.toThrow(/service "subprocess" has been registered/)
+  })
+
+  it('scrubbedParentEnv drops provider credentials, credential-shaped names and credential-bearing URLs but keeps plain endpoints', () => {
+    vi.stubEnv('OPENAI_API_KEY', 'sk-parent')
+    vi.stubEnv('ABH_LLM_API_KEY', 'sk-harness')
+    vi.stubEnv('ANTHROPIC_CUSTOM_HEADERS', 'Authorization: Bearer x')
+    vi.stubEnv('OTEL_EXPORTER_OTLP_ENDPOINT', 'http://localhost:4318')
+    vi.stubEnv('DATABASE_URL', 'postgres://u:p@h/db')
+    vi.stubEnv('GH_PAT', 'ghp_x')
+    vi.stubEnv('DB_PASSWD', 'x')
+    vi.stubEnv('LANG', 'en_US.UTF-8')
+    vi.stubEnv('TERM', 'xterm')
+    vi.stubEnv('PWD', '/work')
+    try {
+      const env = scrubbedParentEnv()
+      for (const name of ['OPENAI_API_KEY', 'ABH_LLM_API_KEY', 'ANTHROPIC_CUSTOM_HEADERS', 'DATABASE_URL', 'GH_PAT', 'DB_PASSWD']) {
+        expect(env[name], name).toBeUndefined()
+      }
+      expect(env.LANG).toBe('en_US.UTF-8')
+      expect(env.TERM).toBe('xterm')
+      expect(env.PWD).toBe('/work')
+      expect(env.OTEL_EXPORTER_OTLP_ENDPOINT).toBe('http://localhost:4318')
+      expect(env.PATH).toBeDefined()
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 
   it('scrubbedParentEnv drops credential-shaped and ABH_ names (case-insensitively) but keeps PATH', () => {

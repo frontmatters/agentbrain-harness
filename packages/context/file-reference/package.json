@@ -1,7 +1,7 @@
 {
   "name": "@agentbrain-harness/file-reference",
   "description": "File-reference discovery contract and shared @file grammar",
-  "version": "0.1.0-rc.12",
+  "version": "0.1.2",
   "publishConfig": {
     "access": "public"
   },
@@ -54,17 +54,17 @@
   "license": "MIT",
   "peerDependencies": {
     "@agentbrain-harness/agent": "workspace:^",
+    "@agentbrain-harness/cordis": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",
-    "@agentbrain-harness/typert-protocol": "workspace:^",
-    "@agentbrain-harness/cordis": "workspace:^"
+    "@agentbrain-harness/typert-protocol": "workspace:^"
   },
   "devDependencies": {
     "@agentbrain-harness/agent": "workspace:^",
+    "@agentbrain-harness/cordis": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",
-    "@agentbrain-harness/typert-protocol": "workspace:^",
-    "@agentbrain-harness/cordis": "workspace:^"
+    "@agentbrain-harness/typert-protocol": "workspace:^"
   },
   "dependencies": {
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   }
 }

@@ -19,6 +19,29 @@ export {
 } from './escalation.ts'
 export type { EscalationApproval, EscalationApprover, EscalationOutcome, EscalationRequest } from './escalation.ts'
 export { canonicalPath, writableRoots } from './roots.ts'
+export {
+  GIT_HOST_CONFIG_DIRS,
+  GIT_HOST_CONFIG_NAMES,
+  GIT_MODULES_GUARD,
+  GIT_WRITABLE_DIRS,
+  GIT_WRITABLE_FILES,
+  GIT_WRITABLE_PREFIXES,
+  canonicalPathDeep,
+  confinedAbhHome,
+  foldsCase,
+  isSecretReadPath,
+  gitModulesGuardSource,
+  hostConfigWriteDenyPaths,
+  isGitMetadataWriteDenied,
+  lexicallyUnder,
+  localDaemonSocketDirs,
+  protectedGitDirs,
+  secretReadAllowPaths,
+  secretReadDenyPaths,
+  secretReadDenyPrefixes,
+  workspaceGitLayout,
+} from './deny.ts'
+export type { DenyPathOptions, WorkspaceGitLayout } from './deny.ts'
 
 /**
  * File-effect policy for confined processes. `read-only` permits only required

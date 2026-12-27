@@ -209,7 +209,7 @@ describe('FileSystemSkillProvider', () => {
     ])
     expect(skills.find(skill => skill.name === 'custom-only')?.description).toBe('custom only')
     expect(skills.find(skill => skill.name === 'same')?.description).toBe('project abh skill')
-    expect(skills.find(skill => skill.name === 'same')?.source).toBe('project-dsh')
+    expect(skills.find(skill => skill.name === 'same')?.source).toBe('project-abh')
     expect(skills.find(skill => skill.name === 'hidden-system')).toBeUndefined()
     expect(skills.find(skill => skill.name === 'bundled-only')).toMatchObject({ source: 'bundled' })
     expect((await ctx.skills.get('bundled-only'))?.content).toBe('Use the skill.')
@@ -473,7 +473,7 @@ describe('FileSystemSkillProvider', () => {
 
     expect((await ctx.skills.list({ cwd: nestedCwd })).map(skill => [skill.name, skill.source])).toEqual([
       ['backend-root', 'project-agents'],
-      ['text-skill', 'user-dsh'],
+      ['text-skill', 'user-abh'],
     ])
     expect(fs.listDirCalls).toBeGreaterThan(0)
     expect(await ctx.skills.get('binary-skill')).toBeUndefined()
@@ -840,7 +840,7 @@ describe('FileSystemSkillProvider', () => {
   })
 
   it('uses default home root resolution without exposing builtin skills', async () => {
-    const previousDshHome = process.env.ABH_HOME
+    const previousAbhHome = process.env.ABH_HOME
     const previousAgentsHome = process.env.ABH_AGENTS_HOME
     const previousBundledSkillDir = process.env.ABH_BUNDLED_SKILL_DIR
     const envHome = await tempDir('skill-env-home')
@@ -872,7 +872,7 @@ describe('FileSystemSkillProvider', () => {
       expect((await isolated.skills.list()).map(skill => skill.name)).toEqual(['custom-isolated-skill'])
       await isolated.fiber.dispose()
 
-      process.env.ABH_HOME = join(envHome, 'empty-dsh')
+      process.env.ABH_HOME = join(envHome, 'empty-abh')
       delete process.env.ABH_BUNDLED_SKILL_DIR
       process.env.ABH_AGENTS_HOME = join(envHome, 'empty-agents')
       const empty = new Context()
@@ -884,12 +884,12 @@ describe('FileSystemSkillProvider', () => {
       expect(new SkillFileSystem.FileSystemSkillProvider(empty, {
         signal: new AbortController().signal,
         invalidate() {},
-      }, { abhHome: join(envHome, 'empty-dsh') }).name).toBe('filesystem')
+      }, { abhHome: join(envHome, 'empty-abh') }).name).toBe('filesystem')
     } finally {
-      if (previousDshHome === undefined) {
+      if (previousAbhHome === undefined) {
         delete process.env.ABH_HOME
       } else {
-        process.env.ABH_HOME = previousDshHome
+        process.env.ABH_HOME = previousAbhHome
       }
       if (previousAgentsHome === undefined) {
         delete process.env.ABH_AGENTS_HOME

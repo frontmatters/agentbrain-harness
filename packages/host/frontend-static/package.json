@@ -1,7 +1,7 @@
 {
   "name": "@agentbrain-harness/host-frontend-static",
   "description": "SPA dist server for the Web shell: owns the webserver fallback seat, serving the built frontend with index-tap injection, traversal rejection, and SPA index fallback",
-  "version": "0.1.0-rc.12",
+  "version": "0.1.2",
   "publishConfig": {
     "access": "public"
   },
@@ -34,6 +34,7 @@
   "peerDependencies": {
     "@agentbrain-harness/host-webserver": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",
+    "@agentbrain-harness/client-connection": "workspace:^",
     "@agentbrain-harness/cordis": "workspace:^"
   },
   "dependencies": {
@@ -41,6 +42,8 @@
   },
   "devDependencies": {
     "@agentbrain-harness/cordis-plugin-loader": "workspace:^",
+    "@agentbrain-harness/client-connection": "workspace:^",
+    "@agentbrain-harness/credentials-local": "workspace:^",
     "@agentbrain-harness/host-webserver": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",
     "@agentbrain-harness/cordis": "workspace:^"

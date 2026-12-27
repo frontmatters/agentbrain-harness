@@ -1,7 +1,7 @@
 {
   "name": "@agentbrain-harness/subagent",
   "description": "Abstract subagent seam (ctx.subagents): named-provider registry for delegating to child agents",
-  "version": "0.1.0-rc.12",
+  "version": "0.1.2",
   "publishConfig": {
     "access": "public"
   },
@@ -37,13 +37,15 @@
   ],
   "license": "MIT",
   "dependencies": {
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   },
   "peerDependencies": {
     "@agentbrain-harness/agent": "workspace:^",
     "@agentbrain-harness/agent-presets": "workspace:^",
     "@agentbrain-harness/brand": "workspace:^",
+    "@agentbrain-harness/cordis": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",
+    "@agentbrain-harness/jobs": "workspace:^",
     "@agentbrain-harness/llm": "workspace:^",
     "@agentbrain-harness/sandbox": "workspace:^",
     "@agentbrain-harness/sandbox-policy": "workspace:^",
@@ -52,10 +54,8 @@
     "@agentbrain-harness/session-persistence": "workspace:^",
     "@agentbrain-harness/session-projection": "workspace:^",
     "@agentbrain-harness/session-projection-cache": "workspace:^",
-    "@agentbrain-harness/jobs": "workspace:^",
     "@agentbrain-harness/tools": "workspace:^",
-    "@agentbrain-harness/user-approval": "workspace:^",
-    "@agentbrain-harness/cordis": "workspace:^"
+    "@agentbrain-harness/user-approval": "workspace:^"
   },
   "peerDependenciesMeta": {
     "@agentbrain-harness/agent-presets": {
@@ -87,7 +87,9 @@
     "@agentbrain-harness/agent": "workspace:^",
     "@agentbrain-harness/agent-presets": "workspace:^",
     "@agentbrain-harness/brand": "workspace:^",
+    "@agentbrain-harness/cordis": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",
+    "@agentbrain-harness/jobs": "workspace:^",
     "@agentbrain-harness/llm": "workspace:^",
     "@agentbrain-harness/sandbox": "workspace:^",
     "@agentbrain-harness/sandbox-policy": "workspace:^",
@@ -98,9 +100,7 @@
     "@agentbrain-harness/session-projection-cache": "workspace:^",
     "@agentbrain-harness/storage": "workspace:^",
     "@agentbrain-harness/storage-domain": "workspace:^",
-    "@agentbrain-harness/jobs": "workspace:^",
     "@agentbrain-harness/tools": "workspace:^",
-    "@agentbrain-harness/user-approval": "workspace:^",
-    "@agentbrain-harness/cordis": "workspace:^"
+    "@agentbrain-harness/user-approval": "workspace:^"
   }
 }

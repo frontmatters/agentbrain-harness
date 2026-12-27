@@ -86,7 +86,11 @@ function boot(overrides: {
 }
 
 /** Register one request the way the `cordis/request-run` event does. */
-function ask(bench: Bench, requestId: ApprovalRequestId = REQ): void {
+function ask(
+  bench: Bench,
+  requestId: ApprovalRequestId = REQ,
+  shape: { hasClientHalf?: boolean; requiresApproval?: boolean } = {},
+): void {
   bench.orchestrator.open({
     requestId,
     agentId: AGENT,
@@ -95,7 +99,8 @@ function ask(bench: Bench, requestId: ApprovalRequestId = REQ): void {
     mode: 'run',
     name: 'demo',
     purpose: 'draw a clock',
-    requiresApproval: true,
+    requiresApproval: shape.requiresApproval ?? true,
+    hasClientHalf: shape.hasClientHalf ?? true,
   })
 }
 
@@ -163,7 +168,7 @@ describe('the waiting affordance', () => {
     bench.orchestrator.close(REQ)
     expect(bench.orchestrator.activeRuns.getSnapshot().size).toBe(0)
     // Answering a settled request is a no-op, not an error.
-    await bench.orchestrator.approve(REQ, false)
+    await bench.orchestrator.approve(REQ)
     await bench.orchestrator.decline(REQ)
     expect(bench.host.runHostHalf).not.toHaveBeenCalled()
     expect(bench.answers).toEqual([])
@@ -173,7 +178,7 @@ describe('the waiting affordance', () => {
     let release = (): void => {}
     const bench = boot({ hostHalf: () => new Promise((resolve) => { release = (): void => { resolve(HOST_OK) } }) })
     ask(bench)
-    const running = bench.orchestrator.approve(REQ, false)
+    const running = bench.orchestrator.approve(REQ)
     // The host announced the request settled (this page answered it) — the work
     // this page is doing owns its entry until it finishes.
     bench.orchestrator.close(REQ)
@@ -208,7 +213,7 @@ describe('the waiting affordance', () => {
     const second = 'rr-second' as ApprovalRequestId
     ask(bench)
     ask(bench, second) // same definition asked twice: the first keeps the affordance
-    await bench.orchestrator.approve(REQ, false) // settles and clears the activity
+    await bench.orchestrator.approve(REQ) // settles and clears the activity
     bench.orchestrator.close(second)
     expect(bench.orchestrator.activeRuns.getSnapshot().size).toBe(0)
   })
@@ -228,11 +233,105 @@ describe('the waiting affordance', () => {
 })
 
 describe('approve', () => {
+  it('approves a host-only request: the host half alone, which the host settles, with nothing fetched here', async () => {
+    const bench = boot()
+    ask(bench, REQ, { hasClientHalf: false })
+    // A host-only Package waits for the same decision as any other.
+    expect(bench.orchestrator.activeRuns.getSnapshot().get(PLUGIN)).toMatchObject({ phase: 'awaiting-approval' })
+    expect(bench.host.runHostHalf).not.toHaveBeenCalled()
+
+    await bench.orchestrator.approve(REQ)
+
+    // One Package per decision: no "future versions" argument travels with it.
+    expect(bench.host.runHostHalf.mock.calls).toEqual([[AGENT, PLUGIN, PACKAGE, 'run', REQ]])
+    expect(bench.host.getClientCode).not.toHaveBeenCalled()
+    expect(bench.load).not.toHaveBeenCalled()
+    // Starting the host half settled the request host-side; there is nothing to answer.
+    expect(bench.answers).toEqual([])
+    expect(bench.orchestrator.lastRunError.getSnapshot().size).toBe(0)
+    expect(bench.orchestrator.activeRuns.getSnapshot().size).toBe(0)
+  })
+
+  it('restores a missed host-only approval from the inventory and still loads nothing', async () => {
+    const bench = boot()
+    bench.orchestrator.reconcileApprovals([{
+      pluginId: PLUGIN,
+      agentId: AGENT,
+      packages: [{
+        packageId: PACKAGE, name: 'demo', purpose: 'draw a clock', hasHostHalf: true, hasClientHalf: false,
+      }],
+      nextPackageId: PACKAGE,
+      latestRun: {
+        pluginRunId: RUN,
+        packageId: PACKAGE,
+        mode: 'run',
+        status: 'awaiting-approval',
+        approvalRequestId: REQ,
+        requiresApproval: true,
+        host: { status: 'pending', waitingFor: [] },
+        client: { status: 'absent', waitingFor: [] },
+      },
+    }])
+    expect(bench.orchestrator.activeRuns.getSnapshot().get(PLUGIN)).toMatchObject({
+      phase: 'awaiting-approval', requestId: REQ,
+    })
+
+    await bench.orchestrator.approve(REQ)
+
+    expect(bench.host.runHostHalf.mock.calls).toEqual([[AGENT, PLUGIN, PACKAGE, 'run', REQ]])
+    expect(bench.host.getClientCode).not.toHaveBeenCalled()
+    expect(bench.answers).toEqual([])
+  })
+
+  it('offers nothing to a reloaded page once a host-only request settled with its host half', () => {
+    const bench = boot()
+    // The inventory as read right after runHostHalf: the host settled the request,
+    // so the attempt runs and carries no request id a page would have to answer.
+    bench.orchestrator.reconcileApprovals([{
+      pluginId: PLUGIN,
+      agentId: AGENT,
+      packages: [{
+        packageId: PACKAGE, name: 'demo', purpose: 'draw a clock', hasHostHalf: true, hasClientHalf: false,
+      }],
+      currentPackageId: PACKAGE,
+      activeRun: { pluginRunId: RUN, packageId: PACKAGE },
+      latestRun: {
+        pluginRunId: RUN,
+        packageId: PACKAGE,
+        mode: 'run',
+        status: 'running',
+        host: { status: 'running', waitingFor: [] },
+        client: { status: 'absent', waitingFor: [] },
+      },
+    }])
+    expect(bench.orchestrator.activeRuns.getSnapshot().size).toBe(0)
+    expect(bench.host.runHostHalf).not.toHaveBeenCalled()
+  })
+
+  it('leaves a host-only request whose host half fails to the host to settle', async () => {
+    const bench = boot({ hostHalf: () => Promise.resolve({ ok: false, message: 'vm exploded' }) })
+    ask(bench, REQ, { hasClientHalf: false })
+    await bench.orchestrator.approve(REQ)
+    expect(bench.answers).toEqual([])
+    expect(bench.orchestrator.lastRunError.getSnapshot().get(PLUGIN)?.message).toBe('vm exploded')
+    expect(bench.host.getClientCode).not.toHaveBeenCalled()
+  })
+
+  it('starts an already approved host-only Package on its own, still loading nothing', async () => {
+    const bench = boot()
+    ask(bench, REQ, { hasClientHalf: false, requiresApproval: false })
+    await vi.waitFor(() => { expect(bench.orchestrator.activeRuns.getSnapshot().size).toBe(0) })
+    expect(bench.host.runHostHalf.mock.calls).toEqual([[AGENT, PLUGIN, PACKAGE, 'run', REQ]])
+    expect(bench.answers).toEqual([])
+    expect(bench.host.getClientCode).not.toHaveBeenCalled()
+    expect(bench.load).not.toHaveBeenCalled()
+  })
+
   it('runs the host half first, then loads the browser half, then answers', async () => {
     const bench = boot()
     ask(bench)
-    await bench.orchestrator.approve(REQ, false)
-    expect(bench.host.runHostHalf).toHaveBeenCalledWith(AGENT, PLUGIN, PACKAGE, 'run', REQ, false)
+    await bench.orchestrator.approve(REQ)
+    expect(bench.host.runHostHalf).toHaveBeenCalledWith(AGENT, PLUGIN, PACKAGE, 'run', REQ)
     expect(bench.host.getClientCode).toHaveBeenCalledWith(AGENT, PLUGIN, RUN)
     // The load carries the session too: a crash while React renders it is
     // reported back to whoever the run was carried out for.
@@ -246,17 +345,18 @@ describe('approve', () => {
   it('carries the services a parked browser half waits for', async () => {
     const bench = boot({ loaded: () => Promise.resolve({ ok: true, pluginRunId: RUN, waitingFor: ['absent'] }) })
     ask(bench)
-    await bench.orchestrator.approve(REQ, false)
+    await bench.orchestrator.approve(REQ)
     expect(bench.answers).toEqual([{ ok: true, pluginRunId: RUN, waitingFor: ['absent'] }])
   })
 
   it('short-circuits when the host half fails: nothing is fetched or loaded', async () => {
     const bench = boot({ hostHalf: () => Promise.resolve({ ok: false, message: 'vm exploded' }) })
     ask(bench)
-    await bench.orchestrator.approve(REQ, false)
+    await bench.orchestrator.approve(REQ)
     expect(bench.host.getClientCode).not.toHaveBeenCalled()
     expect(bench.load).not.toHaveBeenCalled()
-    expect(bench.answers).toEqual([{ ok: false, reason: 'host-half-failed', message: 'vm exploded' }])
+    // The host settled the request when its host half failed; the page only records it.
+    expect(bench.answers).toEqual([])
     expect(bench.orchestrator.lastRunError.getSnapshot().get(PLUGIN))
       .toEqual({ packageId: PACKAGE, reason: 'host-half-failed', ok: false, message: 'vm exploded' })
   })
@@ -264,19 +364,23 @@ describe('approve', () => {
   it('folds a transport rejection of the host verb into its own failure shape', async () => {
     const bench = boot({ hostHalf: () => Promise.reject(new Error('socket closed')) })
     ask(bench)
-    await bench.orchestrator.approve(REQ, false)
-    expect(bench.answers).toEqual([{
-      ok: false,
+    await bench.orchestrator.approve(REQ)
+    expect(bench.orchestrator.lastRunError.getSnapshot().get(PLUGIN)).toEqual({
+      packageId: PACKAGE,
       reason: 'host-half-failed',
+      ok: false,
       message: 'socket closed',
       stack: expect.any(String),
-    }])
+    })
+    // A call that may never have reached the host answers nothing over the same
+    // broken carrier; an unsettled request is re-offered by the next reconcile.
+    expect(bench.answers).toEqual([])
   })
 
   it('reports a source fetch that failed as the browser half failing', async () => {
     const bench = boot({ clientCode: () => Promise.reject(new Error('definition vanished')) })
     ask(bench)
-    await bench.orchestrator.approve(REQ, false)
+    await bench.orchestrator.approve(REQ)
     expect(bench.load).not.toHaveBeenCalled()
     expect(bench.answers).toEqual([{
       ok: false, reason: 'client-half-failed', pluginRunId: RUN, startedHere: true,
@@ -287,7 +391,7 @@ describe('approve', () => {
   it('carries the failing load stage into the answer', async () => {
     const bench = boot({ loaded: () => Promise.resolve({ ok: false, cause: 'activate', message: 'apply threw' }) })
     ask(bench)
-    await bench.orchestrator.approve(REQ, false)
+    await bench.orchestrator.approve(REQ)
     expect(bench.answers).toEqual([{
       ok: false, reason: 'client-half-failed', pluginRunId: RUN, startedHere: true, message: 'activate: apply threw',
     }])
@@ -298,7 +402,7 @@ describe('approve', () => {
   it('treats a load that rejects outright as a browser-half failure', async () => {
     const bench = boot({ loaded: () => Promise.reject(new Error('module table missing')) })
     ask(bench)
-    await bench.orchestrator.approve(REQ, false)
+    await bench.orchestrator.approve(REQ)
     expect(bench.answers).toEqual([{
       ok: false, reason: 'client-half-failed', pluginRunId: RUN, startedHere: true,
       message: 'evaluate: module table missing', stack: expect.any(String),
@@ -309,8 +413,8 @@ describe('approve', () => {
     let release = (): void => {}
     const bench = boot({ hostHalf: () => new Promise((resolve) => { release = (): void => { resolve(HOST_OK) } }) })
     ask(bench)
-    const first = bench.orchestrator.approve(REQ, false)
-    const second = bench.orchestrator.approve(REQ, false)
+    const first = bench.orchestrator.approve(REQ)
+    const second = bench.orchestrator.approve(REQ)
     release()
     await Promise.all([first, second])
     expect(bench.host.runHostHalf).toHaveBeenCalledTimes(1)
@@ -321,7 +425,7 @@ describe('approve', () => {
     const bench = boot({ resolve: () => Promise.reject(new Error('stream gone')) })
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
     ask(bench)
-    await bench.orchestrator.approve(REQ, false)
+    await bench.orchestrator.approve(REQ)
     const complaints = logged.mock.calls.filter(call => String(call[0]).includes('answering run request'))
     logged.mockRestore()
     expect(complaints).toHaveLength(1)
@@ -335,7 +439,7 @@ describe('approve', () => {
     ]
     const bench = boot({ loaded: () => Promise.resolve(outcomes.shift() ?? { ok: true, pluginRunId: RUN }) })
     ask(bench)
-    await bench.orchestrator.approve(REQ, false)
+    await bench.orchestrator.approve(REQ)
     expect(bench.orchestrator.lastRunError.getSnapshot().size).toBe(1)
     await bench.orchestrator.startUserRun(DUAL)
     expect(bench.orchestrator.lastRunError.getSnapshot().size).toBe(0)
@@ -359,7 +463,7 @@ describe('decline', () => {
     let release = (): void => {}
     const bench = boot({ hostHalf: () => new Promise((resolve) => { release = (): void => { resolve(HOST_OK) } }) })
     ask(bench)
-    const running = bench.orchestrator.approve(REQ, false)
+    const running = bench.orchestrator.approve(REQ)
     await bench.orchestrator.decline(REQ)
     expect(bench.answers).toEqual([])
     release()
@@ -378,7 +482,7 @@ describe('startUserRun', () => {
   it('orchestrates both halves with nothing to answer', async () => {
     const bench = boot()
     await bench.orchestrator.startUserRun(DUAL)
-    expect(bench.host.runHostHalf).toHaveBeenCalledWith(AGENT, PLUGIN, PACKAGE, 'run', null, false)
+    expect(bench.host.runHostHalf).toHaveBeenCalledWith(AGENT, PLUGIN, PACKAGE, 'run', null)
     expect(bench.load).toHaveBeenCalledTimes(1)
     // No request was asked, so there is no blocked tool call to settle.
     expect(bench.host.resolveRequestRun).not.toHaveBeenCalled()
@@ -429,7 +533,7 @@ describe('startUserRun', () => {
   it('brings a host-only definition up without fetching or loading anything', async () => {
     const bench = boot()
     await bench.orchestrator.startUserRun(HOST_ONLY)
-    expect(bench.host.runHostHalf).toHaveBeenCalledWith(AGENT, PLUGIN, PACKAGE, 'run', null, false)
+    expect(bench.host.runHostHalf).toHaveBeenCalledWith(AGENT, PLUGIN, PACKAGE, 'run', null)
     // There is no second half: asking for source that does not exist would be a
     // mistake, and folding its error into `client-half-failed` would report a run
     // that succeeded as a failure of a half the definition never had.

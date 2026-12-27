@@ -47,3 +47,4 @@ Append-only tool results follow the reusable request prefix.
 - An interactive foreground child (for example a REPL) returns early with partial output only where the subprocess provider proves its stdin wait; elsewhere the call runs to `timeoutMs`.
 - Explicit `exit` and timeout discard shell state. Cancellation also resets and discards the result, even when a complete status marker is already observable; the next call starts a fresh shell.
 - Environment facts such as network access and package mirrors belong in the configured `description`, not this package's default.
+- History expansion is off (`set +H`), so `!` sequences reach bash unchanged. Raw control characters other than newline and carriage return still reach readline as typed keys: a literal TAB, ESC, or DEL is consumed as an editing key, so content that needs them, such as a Makefile heredoc, should be written with a file tool or produced by `printf` escapes.

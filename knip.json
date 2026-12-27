@@ -5,10 +5,13 @@
   ],
   "ignoreBinaries": [
     "bwrap",
+    "cmux",
     "icacls",
     "musl-gcc",
     "python3",
     "sandbox-exec",
+    "security",
+    "ssh-add",
     "tar",
     "taskkill",
     "where.exe"

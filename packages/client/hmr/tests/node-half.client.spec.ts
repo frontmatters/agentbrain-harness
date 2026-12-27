@@ -59,21 +59,26 @@ function fakeClientModuleHost(rows: Map<string, string>, options: FakeHostOption
 // Structural fake: the plugin only touches register(); the service class
 // carries private state a literal cannot (and need not) reproduce.
 function fakeHttpServer(routes: WebRoute[]): WebServer {
-  const fake: Pick<WebServer, 'register' | 'tapIndex' | 'port'> = {
+  const fake: Pick<WebServer, 'register' | 'registerUpgrade' | 'tapIndex' | 'port'> = {
     register(route) {
       routes.push(route)
       return () => { routes.splice(routes.indexOf(route), 1) }
     },
+    registerUpgrade: () => () => {},
     tapIndex: () => () => {},
     port: 0,
   }
   return fake as WebServer
 }
 
+/** Connection double that admits every request; the gate itself is pinned by the real-Connection test below. */
+const admitAll = { requestRejection: () => undefined }
+
 async function mount(clientModuleHost: FakeHost, webServer: WebServer) {
   const ctx = new Context()
   ctx.provide('clientModules', clientModuleHost)
   ctx.provide('webServer', webServer)
+  ctx.provide('connection', admitAll)
   const fiber = ctx.plugin(
     { inject: [...inject], Config, apply },
     { pollIntervalMs: POLL_MS },

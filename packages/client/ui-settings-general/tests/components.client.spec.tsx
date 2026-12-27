@@ -34,10 +34,13 @@ describe('chrome content', () => {
     expect(screen.getByText('Settings')).toBeTruthy()
   })
 
-  it('TriggerContent drops the label in the rail state', () => {
-    const { container } = render(<TriggerContent {...kit} wide={false} t={t} />)
+  it('TriggerContent hides the label in the rail state but keeps it as the button name', () => {
+    // The rail shows the icon alone; without the hidden label the button had
+    // no accessible name on a phone, where the sidebar starts collapsed.
+    const { container } = render(<button type="button"><TriggerContent {...kit} wide={false} t={t} /></button>)
     expect(container.querySelector('svg')).toBeTruthy()
-    expect(screen.queryByText('Settings')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Settings' })).toBeTruthy()
+    expect(screen.getByText('Settings').className).toContain('hiddenLabel')
   })
 
   it('HeaderContent and CloseLabel render their translated text', () => {

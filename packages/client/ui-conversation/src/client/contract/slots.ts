@@ -466,6 +466,14 @@ export interface ConversationInjected {
 
 /** Business callbacks injected into the strict Session body seat. */
 export interface ConversationSessionInjected {
+  hooks: {
+    /**
+     * Hosts whose images load without a click (Settings, General). The
+     * session hands them to every view through the image policy context, so
+     * chat markdown and trajectory tool images follow the same list.
+     */
+    trustedImageHosts: ObservableSnapshot<readonly string[]>
+  }
   /** Views projected from the `conversation.view` slot ledger. */
   views: {
     list: () => readonly ViewTab[]
@@ -630,12 +638,13 @@ export type ConversationSlotProps =
   & InjectFace<ConversationInjected>
   & PropsLocale<'conversation'>
 
-/** Full strict-session body props: per-session store, view ring, and draft mirror. */
+/** Full strict-session body props: per-session store, view ring, draft mirror, image policy, and locale. */
 export type ConversationSessionSlotProps =
   PropsRuntime<'conversation.session'>
   & PropsRenderSlots<'conversation.view'>
   & PropsStore<ChatStore>
-  & ConversationSessionInjected
+  & InjectFace<ConversationSessionInjected>
+  & PropsLocale<'conversation'>
 
 /** Full strict-session header props: shared store, tabs/actions render shares, navigation, and locale. */
 export type ConversationSessionHeaderSlotProps =

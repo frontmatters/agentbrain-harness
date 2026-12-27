@@ -1,0 +1,67 @@
+name: Web browser snapshots (offline)
+
+# The Chromium web snapshot suite (`pnpm run test:web:ci`) on every push to
+# main and nightly, besides the pull-request gate in ci.yml, so a regression is
+# caught when it lands (owner decision H8, dp-2026-12-11-harness).
+#
+# Offline by construction: Node 24 routes fetch through the proxy variables
+# (NODE_USE_ENV_PROXY), and Chromium reads them too. They point at a closed
+# local port, and NO_PROXY keeps loopback open for the app under test. A probe
+# that reaches for a provider (the Models connection light calls the provider
+# API) therefore fails the same way on every run instead of depending on the
+# network, and the suite never spends a key. Replay only: CI never writes
+# expected outputs.
+
+on:
+  push:
+    branches: [main, master]
+  schedule:
+    # 01:41 UTC nightly, after the e2e workflow's 00:17 run.
+    - cron: '41 1 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  ABH_TELEMETRY_DISABLED: '1'
+
+jobs:
+  web-browser:
+    runs-on: ubuntu-latest
+    name: web browser snapshots (offline)
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install (immutable)
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Playwright Chromium and hosted dependencies
+        run: pnpm --filter @agentbrain-harness/web-frontend exec playwright install --with-deps chromium
+
+      - name: Build
+        run: pnpm run build
+
+      - name: Web browser snapshots (network closed, loopback open)
+        env:
+          ABH_SNAPSHOT: replay
+          ABH_WEB_SNAPSHOT_WORKERS: '4'
+          NODE_USE_ENV_PROXY: '1'
+          HTTP_PROXY: http://127.0.0.1:9
+          HTTPS_PROXY: http://127.0.0.1:9
+          NO_PROXY: 127.0.0.1,localhost,::1
+        run: pnpm run test:web:ci

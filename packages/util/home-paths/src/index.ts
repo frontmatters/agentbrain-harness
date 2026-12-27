@@ -71,7 +71,7 @@ export async function canonicalizeWatchPath(path: string): Promise<string> {
  * Resolve the default agentBrain Harness home using Node's platform path rules.
  * @returns the absolute default harness home path.
  */
-export function defaultDshHome(): string {
+export function defaultAbhHome(): string {
   return join(homedir(), ABH_HOME_DIR_NAME)
 }
 
@@ -119,11 +119,23 @@ export function expandHomePath(path: string): string {
  * @param env - environment mapping used to read `ABH_HOME`.
  * @returns the normalized absolute harness home path.
  */
-export function resolveDshHome(configured?: string, env: Record<string, string | undefined> = process.env): string {
+export function resolveAbhHome(configured?: string, env: Record<string, string | undefined> = process.env): string {
   const fromEnv = env[ABH_HOME_ENV]
-  const selected = configured ?? (fromEnv !== undefined && fromEnv.trim().length > 0 ? fromEnv : defaultDshHome())
+  const selected = configured ?? (fromEnv !== undefined && fromEnv.trim().length > 0 ? fromEnv : defaultAbhHome())
   return resolve(expandHomePath(selected))
 }
+
+/**
+ * Upstream name of {@link defaultAbhHome}, kept because `0.1.0-rc.12` published it.
+ * @deprecated Use {@link defaultAbhHome}; this alias is removed in a later release.
+ */
+export const defaultDshHome: typeof defaultAbhHome = defaultAbhHome // rebrand:keep
+
+/**
+ * Upstream name of {@link resolveAbhHome}, kept because `0.1.0-rc.12` published it.
+ * @deprecated Use {@link resolveAbhHome}; this alias is removed in a later release.
+ */
+export const resolveDshHome: typeof resolveAbhHome = resolveAbhHome // rebrand:keep
 
 /**
  * Join path segments onto the resolved agentBrain Harness home.
@@ -131,7 +143,7 @@ export function resolveDshHome(configured?: string, env: Record<string, string |
  * @returns the normalized absolute joined path.
  */
 export function abhHomePath(...segments: string[]): string {
-  return join(resolveDshHome(), ...segments)
+  return join(resolveAbhHome(), ...segments)
 }
 
 /**
@@ -139,9 +151,9 @@ export function abhHomePath(...segments: string[]): string {
  *
  * It never returns an absolute machine path: the default home is labelled
  * `~/.abh`, and any configured home is labelled `$ABH_HOME`.
- * @param resolvedHome - the absolute path returned by {@link resolveDshHome}.
+ * @param resolvedHome - the absolute path returned by {@link resolveAbhHome}.
  * @returns `~/.abh` for the default home, otherwise `$ABH_HOME`.
  */
 export function abhHomeDisplay(resolvedHome: string): string {
-  return resolvedHome === resolve(defaultDshHome()) ? DEFAULT_ABH_HOME_DISPLAY : `$${ABH_HOME_ENV}`
+  return resolvedHome === resolve(defaultAbhHome()) ? DEFAULT_ABH_HOME_DISPLAY : `$${ABH_HOME_ENV}`
 }

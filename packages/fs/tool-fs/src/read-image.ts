@@ -19,7 +19,7 @@ import type { ContentBlock } from '@agentbrain-harness/llm'
 import { defineTool } from '@agentbrain-harness/tools'
 import type { GenericCallView, ToolExecution } from '@agentbrain-harness/tools'
 import type {} from '@agentbrain-harness/fs'
-import { resolveRegularReadTarget } from './read-target.ts'
+import { resolveRegularReadTarget, sessionReadPolicy } from './read-target.ts'
 
 /** Extensions `read_image` accepts; magic-byte validation at the attachment service stays authoritative. */
 const IMAGE_EXTENSIONS: Readonly<Record<string, ImageMediaType>> = {
@@ -182,7 +182,7 @@ export function applyReadImageTool(ctx: Context): void {
       // The tool result is one message carrying one image, so the per-message
       // aggregate bound applies beside the per-image bound.
       const byteCap = Math.min(attachments.imageLimits.maxImageBytes, attachments.imageLimits.maxMessageImageBytes)
-      const data = await ctx.fs.readBytes(target, exec.signal, byteCap)
+      const data = await ctx.fs.readBytes(target, exec.signal, byteCap, sessionReadPolicy(ctx, exec))
       // Persist before returning: the image block must reference a durably
       // committed object by the time the tool/result event is appended.
       let ref: ImageAttachmentRef

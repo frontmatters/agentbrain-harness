@@ -148,6 +148,9 @@ async function mountSection(options: Parameters<typeof scriptedFace>[0] = {}) {
   const controller = new ModelsSettingsStore(
     scripted.face as unknown as WireFace, settingsSchema, new SettingsDescribeMirror(scripted.face as never))
   await controller.load()
+  // The connection light interrogates each usable route on load; clear those
+  // mount-time probes so a case reads only the interrogation it triggers.
+  scripted.discover.mockClear()
   const injected: ModelsSectionProps = {
     controller,
     useSnapshot: bindSnapshotSelector(controller.store),

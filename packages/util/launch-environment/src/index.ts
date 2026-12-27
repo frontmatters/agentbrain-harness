@@ -8,6 +8,10 @@
 
 import type { Context } from '@agentbrain-harness/cordis'
 
+export {
+  ABH_ENV_PREFIX, isProviderEnvName, isScrubbedChildEnvEntry, scrubbedParentEnv, SENSITIVE_ENV_PATTERN,
+} from './provider-env.ts'
+
 /**
  * Which layer supplied a value, from most to least trusted: the environment
  * this process inherited, the invoking directory's `.env`, the Harness home's

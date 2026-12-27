@@ -20,6 +20,9 @@ import type { SettingsSchemaOperations } from './schema-operations.ts'
  */
 const PROBE_ROUTE = '\u0000probe'
 
+/** Live reachability of a provider's endpoint, beyond whether a key is stored. */
+export type ProviderConnection = 'unknown' | 'checking' | 'connected' | 'error'
+
 /** One provider row the page renders. */
 export interface ProviderRow {
   /** The directory entry (route id, display name, settings address, live state). */
@@ -34,6 +37,8 @@ export interface ProviderRow {
   credential: CredentialView | undefined
   /** Brand-mark id from the runtime display metadata overlay. */
   logo?: string
+  /** Live reachability of the route's endpoint, probed after the row loads. */
+  connection: ProviderConnection
 }
 
 /** Page snapshot. */
@@ -91,6 +96,19 @@ export function protocolChoices(
   const list = (node as { type?: string; list?: readonly { value?: unknown }[] } | undefined)
   if (list?.type !== 'union' || list.list === undefined) return []
   return list.list.map(entry => entry.value).filter((value): value is string => typeof value === 'string')
+}
+
+/** The overlay's display name for a provider, when it names one. */
+function providerNameOf(
+  namespace: SettingsNamespaceView | undefined,
+  provider: string,
+  schema: SettingsSchemaOperations,
+): string | undefined {
+  if (namespace === undefined) return undefined
+  const value = schema.getPath(namespace.value, [provider])
+  if (typeof value !== 'object' || value === null) return undefined
+  const name = (value as { displayName?: unknown }).displayName
+  return typeof name === 'string' && name.length > 0 ? name : undefined
 }
 
 /** The credential reference a resolved profile names (its `apiKeyEnv` field). */
@@ -182,13 +200,22 @@ export class ModelsSettingsStore {
         && entry.settingsPath.length > 0
         && this.schema.hasPath(namespace.user, entry.settingsPath)
         && !this.schema.hasPath(namespace.base, entry.settingsPath)
-      const logo = providerLogoOf(namespaces.get('ui-provider-overlay'), entry.provider, this.schema)
+      const overlay = namespaces.get('ui-provider-overlay')
+      const logo = providerLogoOf(overlay, entry.provider, this.schema)
+      // A route with no name of its own carries its provider id as displayName
+      // (the adapter's fallback). The overlay names it the way the sign-in rows
+      // are named: "google" reads "Gemini", next to its logo.
+      const overlayName = providerNameOf(overlay, entry.provider, this.schema)
+      const named = entry.displayName === entry.provider && overlayName !== undefined
+        ? { ...entry, displayName: overlayName }
+        : entry
       return {
-        entry,
+        entry: named,
         configured,
         removable,
         apiKeyEnv: apiKeyEnvOf(namespace, entry.settingsPath, this.schema),
         credential: undefined,
+        connection: 'unknown',
         ...logo === undefined ? {} : { logo },
       }
     })
@@ -208,18 +235,88 @@ export class ModelsSettingsStore {
       }
     }
     if (generation !== this.generation) return
+    const withCredentials = rows.map(row => ({
+      ...row,
+      ...row.apiKeyEnv !== undefined && credentials[row.apiKeyEnv] !== undefined
+        ? { credential: credentials[row.apiKeyEnv] }
+        : {},
+    }))
+    // A usable route is probed right after this load, so it starts as
+    // checking; every other route stays unknown, which the page shows as
+    // Available rather than as a check that never runs.
+    const finalRows = withCredentials.map((row): ProviderRow => providerUsable(row) ? { ...row, connection: 'checking' } : row)
     this.store.update((s) => {
       s.status = 'ready'
       s.error = null
       s.credentialError = credentialError
       s.writable = writable
-      s.rows = rows.map(row => ({
-        ...row,
-        ...row.apiKeyEnv !== undefined && credentials[row.apiKeyEnv] !== undefined
-          ? { credential: credentials[row.apiKeyEnv] }
-          : {},
-      }))
+      s.rows = finalRows
       s.namespaces = namespaces
+    })
+    void this.probeConnections(generation, finalRows)
+  }
+
+  /**
+   * Interrogate each usable route's endpoint after a load so its row dot shows
+   * live reachability, not merely a stored key: amber while checking, green when
+   * the endpoint answers, red when it fails. Latest load wins via the generation.
+   * @param generation - the load generation this probe belongs to.
+   * @param rows - the just-loaded rows to interrogate.
+   * @returns nothing; each row's connection updates as its probe settles.
+   */
+  private async probeConnections(generation: number, rows: readonly ProviderRow[]): Promise<void> {
+    await Promise.all(rows.filter(providerUsable)
+      .map(row => this.probeOne(generation, row.entry.provider, row.entry.settingsNs)))
+  }
+
+  /**
+   * Re-probe one route's endpoint on demand (a row's "Test connection" action),
+   * so a backend that just came up flips the dot without reloading the page. The
+   * current generation guards it, so a load in flight still supersedes.
+   * @param provider - the provider route id to interrogate.
+   * @param settingsNs - the settings namespace that owns the route.
+   * @returns nothing; the row's connection updates as the probe settles.
+   */
+  async retestConnection(provider: string, settingsNs: string): Promise<void> {
+    await this.probeOne(this.generation, provider, settingsNs)
+  }
+
+  /**
+   * Interrogate one route's endpoint and record its reachability — amber while
+   * in flight, then green or red. Shared by the load-time sweep and the retest.
+   * @param generation - the load generation this probe belongs to.
+   * @param provider - the provider route id to interrogate.
+   * @param settingsNs - the settings namespace that owns the route.
+   * @returns nothing; the row's connection updates as the probe settles.
+   */
+  private async probeOne(generation: number, provider: string, settingsNs: string): Promise<void> {
+    this.setConnection(generation, provider, 'checking')
+    let connected: boolean
+    try {
+      const response = await this.api.llm.discoverModels({ settingsNs, provider })
+      connected = response.result.ok
+    } catch {
+      // An unreachable endpoint or transport failure reads as not connected.
+      connected = false
+    }
+    this.setConnection(generation, provider, connected ? 'connected' : 'error')
+  }
+
+  /**
+   * Set one row's live connection state, unless a newer load superseded this
+   * probe. Names the row by provider so a re-sorted snapshot updates the right one.
+   * @param generation - the load generation the caller belongs to.
+   * @param provider - the provider route id whose row to update.
+   * @param connection - the new connection state.
+   */
+  private setConnection(generation: number, provider: string, connection: ProviderConnection): void {
+    // A load that started after this probe already replaced the rows, so its
+    // late result must not overwrite the newer reachability. The drop is
+    // idempotent when nothing changed, so no render can observe the guard.
+    /* v8 ignore next -- superseded probe write, unobservable from a render */
+    if (generation !== this.generation) return
+    this.store.update((s) => {
+      s.rows = s.rows.map(row => row.entry.provider === provider ? { ...row, connection } : row)
     })
   }
 }

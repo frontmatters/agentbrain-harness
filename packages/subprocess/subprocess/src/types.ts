@@ -9,8 +9,9 @@
 
 import type { Readable, Writable } from 'node:stream'
 
-/** Namespace prefix reserved for agentBrain Harness-managed child environment facts. */
-export const ABH_ENV_PREFIX = 'ABH_' as const
+import type { ABH_ENV_PREFIX } from '@agentbrain-harness/launch-environment'
+
+export { ABH_ENV_PREFIX } from '@agentbrain-harness/launch-environment'
 
 /** One environment key inside the managed {@link ABH_ENV_PREFIX} namespace. */
 export type AbhEnvironmentKey = `${typeof ABH_ENV_PREFIX}${string}`

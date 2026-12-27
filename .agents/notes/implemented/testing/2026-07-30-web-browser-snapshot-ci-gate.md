@@ -18,6 +18,8 @@ CI's `scripts/run-web-snapshots.ts` first runs `hmr-live.e2e.ts` and `cordis-too
 
 For pull requests, the gate runs only in the Linux consumer job: these scenarios target POSIX, and the other PR jobs do not provision Chromium. The self-hosted default-branch Linux serial standby also includes the comparison, while the macOS and Windows serial jobs remain browser-free (there is no hosted Linux serial aggregate). A PR's `all checks passed` verdict already depends on the consumer job, so a browser compare failure blocks the merge without requiring a new branch-protection check name.
 
+The same replay suite also runs on every push to the default branch and nightly in `.github/workflows/web-browser.yml` (owner decision H8, `dp-2026-12-11-harness`), with the network closed: `NODE_USE_ENV_PROXY` sends Node's fetch through proxy variables that point at a closed loopback port, Chromium reads the same variables, and `NO_PROXY` keeps loopback open for the app under test. A provider probe such as the Models connection light therefore fails identically on every run instead of depending on the network.
+
 Completed local replays measured the six-worker browser command at about 65–71 seconds. A twelve-worker comparison completed in about 50 seconds, so halving the browser worker budget adds about 15–20 seconds rather than doubling wall time. The gate scheduler starts browser snapshots as soon as `built-package-invariants` succeeds and runs independent gates concurrently, so it needs neither a dedicated job timeout nor a manual YAML ordering rule.
 
 ## Alternatives considered

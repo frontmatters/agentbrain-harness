@@ -32,10 +32,10 @@ Default roots are resolved in this provider's rank order:
 
 | Rank | Source | Path |
 |---|---|---|
-| 100 | `project-dsh` | `<projectRoot>/.abh/skills` |
+| 100 | `project-abh` | `<projectRoot>/.abh/skills` |
 | 200 | `project-agents` | `<projectRoot>/.agents/skills` |
 | 300 | `agentbrain-local` | `<agentBrainHome>/local/skills` |
-| 400 | `user-dsh` | `<abhHome>/skills` |
+| 400 | `user-abh` | `<abhHome>/skills` |
 | 450 | `agentbrain-system` | `<agentBrainHome>/system/skills` |
 | 500 | `user-agents` | `<agentsHome>/skills` |
 | 300 | `custom` | `Config.customSkillDirs` |

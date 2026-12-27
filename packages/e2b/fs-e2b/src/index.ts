@@ -448,7 +448,11 @@ export class E2BFileSystem extends FileSystem {
       )
       return decodeCanonicalPath(result.stdout)
     } catch (error: unknown) {
-      if (error instanceof CommandExitError) throw new Error(error.stderr || error.message, { cause: error })
+      if (error instanceof CommandExitError) {
+        // instanceof yields CommandExitError<any>, so stderr is checked rather than trusted.
+        const stderr: unknown = error.stderr
+        throw new Error(typeof stderr === 'string' && stderr !== '' ? stderr : error.message, { cause: error })
+      }
       throw error
     }
   }

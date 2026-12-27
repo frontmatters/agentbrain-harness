@@ -55,7 +55,7 @@ describe('web e2e: Models settings page configures a dormant provider', () => {
       await route.continue()
     })
     tripwire = watchConsole(page)
-    await page.goto(scaffold.baseUrl, { waitUntil: 'load' })
+    await page.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })
     await page.waitForSelector('[class*="frame"]', { timeout: 30_000 })
   }, 120_000)
 
@@ -82,7 +82,11 @@ describe('web e2e: Models settings page configures a dormant provider', () => {
     await pick.waitFor({ timeout: 10_000 })
     await expect.poll(async () => pick.locator('option').count(), { timeout: 10_000 }).toBeGreaterThan(30)
     const options = await pick.locator('option').allTextContents()
-    expect(options).toContain('anthropic')
+    // A provider the shipped provider-overlay names (packages/bundle/base
+    // cordis.patch.yml, ui-provider-overlay) reads by that name; the option
+    // value stays the catalog id. One without an overlay entry reads its id.
+    expect(await pick.locator('option[value="anthropic"]').textContent()).toBe('Claude')
+    expect(options).not.toContain('anthropic')
     expect(options).toContain('minimax-cn')
     await pick.selectOption('minimax-cn')
     await dialog.getByRole('textbox', { name: 'API key', exact: true }).waitFor({ timeout: 10_000 })
@@ -117,8 +121,10 @@ describe('web e2e: Models settings page configures a dormant provider', () => {
     const row = dialog.getByText('minimax-cn', { exact: true }).first()
     await row.waitFor({ timeout: 10_000 })
     await dialog.getByText('Saved minimax-cn.', { exact: true }).waitFor({ timeout: 10_000 })
+    // A reference-free row carries no connection stoplight at all.
     expect(await dialog.getByRole('img', { name: 'API key configured' }).count()).toBe(0)
     expect(await dialog.getByRole('img', { name: 'API key missing' }).count()).toBe(0)
+    expect(await dialog.getByRole('img', { name: 'Connected' }).count()).toBe(0)
     const document = await readFile(join(scaffold.harnessHome, 'settings.yaml'), 'utf8')
     expect(document).toContain('minimax-cn: {}')
     expect(document).not.toContain('MINIMAX_CN_API_KEY')
@@ -152,7 +158,10 @@ describe('web e2e: Models settings page configures a dormant provider', () => {
       async () => dialog.getByRole('textbox', { name: 'API key', exact: true }).count(),
       { timeout: 10_000 },
     ).toBe(0)
-    await dialog.getByRole('img', { name: 'API key configured' }).waitFor({ timeout: 10_000 })
+    // A keyed row shows the connection stoplight (3ffa9b8c62). minimax-cn is
+    // an installed catalog route, so the probe answers from the catalog
+    // without a network call and the row settles on Connected.
+    await dialog.getByRole('img', { name: 'Connected' }).waitFor({ timeout: 10_000 })
     await dialog.getByText('Saved minimax-cn.', { exact: true }).waitFor({ timeout: 10_000 })
     const document = await readFile(join(scaffold.harnessHome, 'settings.yaml'), 'utf8')
     expect(document).toContain('minimax-cn:')

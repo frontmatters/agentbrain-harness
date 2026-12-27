@@ -65,10 +65,10 @@ The shipped local provider scans roots in rank order:
 
 | Rank | Source | Root |
 |---|---|---|
-| 100 | `project-dsh` | `<projectRoot>/.abh/skills` |
+| 100 | `project-abh` | `<projectRoot>/.abh/skills` |
 | 200 | `project-agents` | `<projectRoot>/.agents/skills` |
 | 300 | `custom` | `Config.customSkillDirs` |
-| 400 | `user-dsh` | `<abhHome>/skills` |
+| 400 | `user-abh` | `<abhHome>/skills` |
 | 500 | `user-agents` | `<agentsHome>/skills` |
 | 600 | `bundled` | `Config.bundledSkillDir` when configured |
 
@@ -84,7 +84,7 @@ Skill names are kebab-case (`^[a-z0-9]+(?:-[a-z0-9]+)*$`). The local provider ac
 
 ```ts type-equiv
 /** Origin bucket for a skill contribution. The value is prompt-visible metadata, not precedence by itself. */
-type SkillSource = 'project-dsh' | 'project-agents' | 'agentbrain-local' | 'runtime' | 'user-dsh' | 'agentbrain-system' | 'user-agents' | 'custom' | 'bundled' | (string & {})
+type SkillSource = 'project-abh' | 'project-agents' | 'agentbrain-local' | 'runtime' | 'user-abh' | 'agentbrain-system' | 'user-agents' | 'custom' | 'bundled' | (string & {})
 ```
 
 ## Summaries, candidates, and complete definitions
@@ -322,7 +322,7 @@ async snapshot(options: SkillViewOptions = {}): Promise<SkillCatalogSnapshot>
 async get(name: string, options: SkillViewOptions = {}): Promise<SkillDefinition | undefined>
 ```
 
-Source: [`packages/skill/skill/src/index.ts:363`](../../packages/skill/skill/src/index.ts)
+Source: [`packages/skill/skill/src/index.ts:383`](../../packages/skill/skill/src/index.ts)
 
 <a id="skills-events"></a>
 
@@ -345,5 +345,5 @@ A skill provider, runtime contribution, or provider-backed catalog may have chan
 'skills/change'(): void
 ```
 
-Source: [`packages/skill/skill/src/index.ts:303`](../../packages/skill/skill/src/index.ts)
+Source: [`packages/skill/skill/src/index.ts:323`](../../packages/skill/skill/src/index.ts)
 <!-- END GENERATED cordis-surface -->

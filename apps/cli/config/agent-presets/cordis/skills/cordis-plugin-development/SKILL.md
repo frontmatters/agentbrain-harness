@@ -383,7 +383,7 @@ Choose the `cordis_run` mode as follows:
 | Update failed | `nextPackageId` | `update` to retry |
 | Update failed | `currentPackageId` | `run` to roll back |
 
-An unauthorized Client Package returns `awaiting-approval`. A single check mark authorizes only the current Package; double check marks authorize future versions of the same Plugin. A grant remains after a technical runtime failure. An authorized Package returns `starting` and completes asynchronously in the browser.
+A Package the user has not approved returns `awaiting-approval`, whether or not it has a Client half. An approval authorizes exactly one Package; every new Package, including a new version of an approved Plugin, needs its own approval. A grant remains after a technical runtime failure. An authorized Package returns `starting` and completes asynchronously in the browser.
 
 After a technical failure:
 

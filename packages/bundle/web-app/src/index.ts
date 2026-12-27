@@ -5,9 +5,9 @@
  * the built frontend dist (workspace knowledge of this bundle, never user
  * config), mounts the `frontend-static` fallback owner over it, registers the
  * harness-source and web-surface prompt sections, the bash-visible web runtime
- * variable, the URL line, and the default-browser handoff. App command-line
- * values arrive through the `webStartup` service expressions in the bundle
- * patch.
+ * variable, the process-token URL line, and the default-browser handoff. The
+ * model and shell retain the clean URL. App command-line values arrive through
+ * the `webStartup` service expressions in the bundle patch.
  * @module @agentbrain-harness/web-app
  */
 
@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url'
 import type { Context } from '@agentbrain-harness/cordis'
 import z from '@agentbrain-harness/schemastery'
 import { addHarnessSourceSection } from '@agentbrain-harness/app-boot'
+import type {} from '@agentbrain-harness/client-connection'
 import * as FrontendStatic from '@agentbrain-harness/host-frontend-static'
 import { launchEnvironmentOf } from '@agentbrain-harness/launch-environment'
 import { scrubbedParentEnv } from '@agentbrain-harness/subprocess'
@@ -31,6 +32,7 @@ export const name = 'web-app'
 
 /** This abh installation's root, from either this package's source or built entry. */
 const SOURCE_ROOT = fileURLToPath(new URL('../../../..', import.meta.url))
+const ANNOUNCED_ROOTS = new WeakSet<Context>()
 
 /** Runtime service that releases Web rows after bind-dependent values resolve. */
 const WEB_RUNTIME_SERVICE = 'webRuntime'
@@ -90,10 +92,19 @@ function launchedThroughSsh(ctx: Context): boolean {
 
 const BROWSER_OPENER_MODULE = import.meta.resolve('open')
 
-const BROWSER_OPENER_PROGRAM = `
+/**
+ * Opener helper source for one `open` module URL. The module loads first, then
+ * the URL is read from stdin to EOF and handed over at once; an empty stdin is
+ * a loud failure rather than an empty browser launch.
+ */
+function browserOpenerProgram(openerModule: string): string {
+  return `
 try {
-  const { default: open } = await import(${JSON.stringify(BROWSER_OPENER_MODULE)})
-  const launcher = await open(process.argv[1])
+  const { default: open } = await import(${JSON.stringify(openerModule)})
+  let url = ''
+  for await (const chunk of process.stdin) url += chunk
+  if (url === '') throw new Error('browser opener received no URL on stdin')
+  const launcher = await open(url)
   if (process.platform === 'win32') {
     // open resolves at PowerShell spawn; keep it referenced until that launcher hands the URL to Windows.
     const code = launcher.exitCode ?? await new Promise((resolve, reject) => {
@@ -118,6 +129,7 @@ try {
   process.exitCode = 1
 }
 `
+}
 
 /**
  * Resolve one LAN-trust snapshot from the active server bind.
@@ -170,16 +182,30 @@ function resolveDistIndex(): string {
   }
 }
 
-/** Start the maintained platform opener without forwarding Harness credentials. */
+/**
+ * Start the maintained platform opener without forwarding Harness credentials.
+ * The URL carries the launch token, a full-API credential, so it reaches the
+ * helper over stdin rather than argv: a same-user process listing (`ps`,
+ * including one run from an agent sandbox) never shows it for the helper's
+ * lifetime. The final OS handoff (`open` on macOS, `xdg-open` on Linux,
+ * PowerShell `Start` on Windows) can only take the URL as an argument; that
+ * short-lived launcher is the one remaining argv exposure, and on Linux the
+ * browser it starts may keep the URL in its own argv. The helper reads stdin
+ * to EOF and calls `open` at once, so nothing else widens that window.
+ */
 function spawnBrowserLauncher(url: string): ChildProcess {
-  return spawn(process.execPath, [
+  const launcher = spawn(process.execPath, [
     '--input-type=module',
-    '--eval', BROWSER_OPENER_PROGRAM,
-    '--', url,
+    '--eval', browserOpenerProgram(internals.openerModule),
   ], {
     env: scrubbedParentEnv(),
-    stdio: ['ignore', 'inherit', 'pipe'],
+    stdio: ['pipe', 'inherit', 'pipe'],
   })
+  // A helper that dies before reading reports through its exit code; the
+  // broken pipe adds nothing.
+  launcher.stdin.on('error', () => {})
+  launcher.stdin.end(url)
+  return launcher
 }
 
 /** Hand one URL to the operating system's default browser. */
@@ -215,7 +241,9 @@ async function openBrowser(url: string): Promise<void> {
 export const internals: {
   resolveDistIndex: () => string
   openBrowser: (url: string) => Promise<void>
-} = { resolveDistIndex, openBrowser }
+  /** Module URL whose default export opens a URL; the maintained `open` package in production. */
+  openerModule: string
+} = { resolveDistIndex, openBrowser, openerModule: BROWSER_OPENER_MODULE }
 
 /**
  * Mount the Web runtime: dist serving, surface prompt, the bash runtime
@@ -251,41 +279,50 @@ export function apply(ctx: Context, config: Config): void {
     })
   }
   if (config.printUrl || handoffBrowser) {
-    // The URL line and browser handoff are readiness signals: supervisors RPC
-    // as soon as they observe the line, while a browser requests the page as
-    // soon as it opens. Neither may run while sibling rows such as the /api
-    // route owner are still mounting. Await Loader settlement first; a
-    // hand-built tree without a Loader is already the complete tree.
-    const announceReady = (): void => {
-      const webUrl = localWebUrl(ctx)
-      // Reuse the exact LAN snapshot provided to the /api trust fence.
-      const lanCandidate = runtime.lanAddresses[0]
-      const port = ctx.webServer.port
-      if (config.printUrl) {
-        console.log(`abh web: ${webUrl}${lanCandidate === undefined ? '' : ` (LAN: http://${lanCandidate}:${String(port)})`}`)
+    ctx.inject(['connection'], (connectionCtx) => {
+      // The URL line and browser handoff are readiness signals: supervisors RPC
+      // as soon as they observe the line, while a browser requests the page as
+      // soon as it opens. Neither may run while sibling rows such as the /api
+      // route owner are still mounting. Await Loader settlement first; a
+      // hand-built tree without a Loader is already the complete tree.
+      const announceReady = (): void => {
+        if (ANNOUNCED_ROOTS.has(connectionCtx.root)) return
+        const webUrl = localWebUrl(connectionCtx)
+        const authenticatedUrl = connectionCtx.connection.authenticatedUrl(webUrl)
+        // Reuse the exact LAN snapshot provided to the /api trust fence.
+        const lanCandidate = runtime.lanAddresses[0]
+        const port = connectionCtx.webServer.port
+        const lanUrl = lanCandidate === undefined
+          ? undefined
+          : connectionCtx.connection.authenticatedUrl(`http://${lanCandidate}:${String(port)}`)
+        ANNOUNCED_ROOTS.add(connectionCtx.root)
+        if (config.printUrl) {
+          console.log(`abh web: ${authenticatedUrl}${lanUrl === undefined ? '' : ` (LAN: ${lanUrl})`}`)
+        }
+        if (handoffBrowser) {
+          console.log('abh web: opening the default browser; pass --no-open to disable')
+          void internals.openBrowser(authenticatedUrl).catch((error: unknown) => {
+            const reason = error instanceof Error ? error.message : String(error)
+            console.error(`web-app: could not open the default browser because ${reason}; use the abh web URL printed at startup`)
+          })
+        }
       }
-      if (handoffBrowser) {
-        console.log('abh web: opening the default browser; pass --no-open to disable')
-        void internals.openBrowser(webUrl).catch((error: unknown) => {
-          const reason = error instanceof Error ? error.message : String(error)
-          console.error(`web-app: could not open the default browser because ${reason}; visit ${webUrl} manually`)
-        })
+      // This row's own activation can precede a sibling failure. The app owns
+      // readiness by waiting for its Loader tree, or announces at once in a
+      // hand-built tree without Loader.
+      const settled = connectionCtx.get('loader')?.await()
+      if (settled === undefined) announceReady()
+      else {
+        void settled.then(() => {
+          // The tree can be disposed while the boot was in flight (early
+          // SIGTERM); a URL line or browser tab for a dead server would only
+          // mislead, and reading torn-down services would turn a clean shutdown
+          // into a crash.
+          if (connectionCtx.get('webServer') !== undefined
+            && connectionCtx.get('connection') !== undefined) announceReady()
+        // Loader reports a failed boot; this row only stays quiet.
+        }, () => {})
       }
-    }
-    // This row's own activation can precede a sibling failure. The app owns
-    // readiness by waiting for its Loader tree, or announces at once in a
-    // hand-built context without Loader.
-    const settled = ctx.get('loader')?.await()
-    if (settled === undefined) announceReady()
-    else {
-      void settled.then(() => {
-        // The tree can be disposed while the boot was in flight (early
-        // SIGTERM); a URL line or browser tab for a dead server would only
-        // mislead, and reading the torn-down port would turn a clean shutdown
-        // into a crash.
-        if (ctx.get('webServer') !== undefined) announceReady()
-      // Loader reports a failed boot; this row only stays quiet.
-      }, () => {})
-    }
+    })
   }
 }

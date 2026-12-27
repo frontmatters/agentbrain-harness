@@ -1,4 +1,4 @@
-/** Busy-Enter preference stored in the Host user-settings document. */
+/** Conversation preferences (busy-Enter, trusted image hosts) stored in the Host user-settings document. */
 
 import z from '@agentbrain-harness/schemastery'
 
@@ -17,13 +17,23 @@ export type BusyEnterBehavior = typeof BUSY_ENTER_BEHAVIORS[number]
 /** Default preserves Enter-as-Queue for running conversations. */
 export const DEFAULT_BUSY_ENTER_BEHAVIOR: BusyEnterBehavior = 'queue'
 
+/** Field carrying the hosts whose chat images load without a click. */
+export const TRUSTED_IMAGE_HOSTS_FIELD = 'trustedImageHosts'
+
 /** Durable conversation section shared by the Host schema and the browser scope. */
 export interface ConversationSettings {
   /** Delivery mode for plain Enter while the addressed agent is busy. */
   busyEnter: BusyEnterBehavior
+  /**
+   * Host names whose markdown images (and their subdomains' images) load
+   * directly in chat; every other remote image waits for a click. Empty by
+   * default (security audit 2026-12, finding ABH-05).
+   */
+  trustedImageHosts: string[]
 }
 
 /** Durable conversation schema; also the wire envelope the browser scope validates against. */
 export const ConversationSettingsSchema: z<ConversationSettings> = z.object({
   [BUSY_ENTER_FIELD]: z.union([...BUSY_ENTER_BEHAVIORS]).default(DEFAULT_BUSY_ENTER_BEHAVIOR),
+  [TRUSTED_IMAGE_HOSTS_FIELD]: z.array(z.string()).default([]),
 })

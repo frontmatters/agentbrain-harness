@@ -12,7 +12,7 @@
  */
 
 import { randomUUID } from 'node:crypto'
-import { DeepSeekHarness, type HarnessNotification } from '@agentbrain-harness/sdk-client'
+import { AgentBrainHarness, type HarnessNotification } from '@agentbrain-harness/sdk-client'
 import type { ContentBlock } from '@agentbrain-harness/llm'
 import { SessionId, type SessionEvent, type TurnEndReason } from '@agentbrain-harness/session'
 import type { SubagentResult, SubagentRun, SubagentStartRequest, SubagentStopReason } from '@agentbrain-harness/subagent'
@@ -115,7 +115,7 @@ export async function startSdkRun(request: SubagentStartRequest, spec: SdkRunSpe
   // (minted below, private to the wire) exists only inside the child process.
   const id = SessionId(randomUUID())
 
-  const harness = new DeepSeekHarness({
+  const harness = new AgentBrainHarness({
     launch: {
       command: spec.command,
       args: spec.args,

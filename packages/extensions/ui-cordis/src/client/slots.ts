@@ -63,7 +63,7 @@ export interface CordisPanelFace {
     renderFailures: HostObservable<ReadonlyMap<CordisDynamicPluginId, DynamicCordisRenderFailure>>
     loaded: HostObservable<readonly DynamicCordisLivePackage[]>
   }
-  onApprove(requestId: ApprovalRequestId, approveFutureVersions: boolean): Promise<void>
+  onApprove(requestId: ApprovalRequestId): Promise<void>
   onDecline(requestId: ApprovalRequestId): Promise<void>
   onRun(request: CordisUserRunRequest): Promise<void>
   onStop(sessionId: SessionId, pluginId: CordisDynamicPluginId): Promise<CordisActionResult>

@@ -8,7 +8,7 @@ afterEach(cleanup)
 
 describe('ProviderMark', () => {
   it('renders the inline logomark for each shipped logo id', () => {
-    for (const logo of ['openai', 'anthropic', 'xai', 'github', 'kimi', 'openrouter'] as const) {
+    for (const logo of ['openai', 'anthropic', 'xai', 'github', 'kimi', 'ollama', 'openrouter', 'litellm'] as const) {
       const { container, unmount } = render(<ProviderMark logo={logo} name="X" />)
       const svg = container.querySelector('svg')
       expect(svg).not.toBeNull()
@@ -17,6 +17,15 @@ describe('ProviderMark', () => {
       expect(svg?.querySelector('text')).toBeNull()
       unmount()
     }
+  })
+
+  it('shows the four-colour Google mark for a Gemini provider row', () => {
+    const { container } = render(<ProviderMark logo="google" name="Gemini" className="mark" />)
+    const svg = container.querySelector('svg')
+    expect(svg?.getAttribute('class')).toBe('mark')
+    expect(svg?.querySelector('text')).toBeNull()
+    expect([...svg?.querySelectorAll('path') ?? []].map(path => path.getAttribute('fill')))
+      .toEqual(['#4285F4', '#34A853', '#FBBC05', '#EA4335'])
   })
 
   it('renders a monogram from the name when the logo is unknown or absent', () => {

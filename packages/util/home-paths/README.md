@@ -4,7 +4,7 @@ Shared filesystem path helpers for agentBrain Harness user data.
 
 ## ABH home
 
-`resolveDshHome()` resolves the single-root agentBrain Harness home. Precedence, highest first: an explicit configured path, `$ABH_HOME`, then `~/.abh`. The harness keeps all user data under one root.
+`resolveAbhHome()` resolves the single-root agentBrain Harness home. Precedence, highest first: an explicit configured path, `$ABH_HOME`, then `~/.abh`. The harness keeps all user data under one root.
 
 `abhHomePath(...segments)` joins child segments onto that resolved home with Node's platform path rules. With no segments it returns the home itself.
 
@@ -12,7 +12,7 @@ Shared filesystem path helpers for agentBrain Harness user data.
 
 `ABH_HOME_DIR_NAME` owns the default user-data directory name: `.abh`.
 
-`defaultDshHome()` returns the default agentBrain Harness home by joining the operating-system home directory with `.abh`, using Node's platform path rules.
+`defaultAbhHome()` returns the default agentBrain Harness home by joining the operating-system home directory with `.abh`, using Node's platform path rules.
 
 `expandHomePath()` expands `~`, `~/...`, and Windows-style `~\...` prefixes against the operating-system home directory. It leaves non-tilde paths and `~user/...` untouched.
 

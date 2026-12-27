@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { inspectDshPackageLicenses } from './verify-abh-package-licenses.ts'
+import { inspectAbhPackageLicenses } from './verify-abh-package-licenses.ts'
 
 const roots: string[] = []
 
@@ -40,7 +40,7 @@ describe('ABH package license gate', () => {
       license: 'BSD-3-Clause',
     })
 
-    expect(inspectDshPackageLicenses(root)).toEqual({
+    expect(inspectAbhPackageLicenses(root)).toEqual({
       packageCount: 3,
       failures: [
         'packages/core/agent/package.json: @agentbrain-harness/agent must declare "license": "MIT"; found "BSD-3-Clause".',
@@ -52,7 +52,7 @@ describe('ABH package license gate', () => {
     const root = createWorkspace()
     writeManifest(root, 'packages/core/agent/package.json', { name: '@agentbrain-harness/agent' })
 
-    expect(inspectDshPackageLicenses(root).failures).toEqual([
+    expect(inspectAbhPackageLicenses(root).failures).toEqual([
       'packages/core/agent/package.json: @agentbrain-harness/agent must declare "license": "MIT"; found undefined.',
     ])
   })

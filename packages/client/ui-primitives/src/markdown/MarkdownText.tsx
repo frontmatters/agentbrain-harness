@@ -20,10 +20,12 @@ import {
   wrapBlockChildren,
 } from './render.tsx'
 import type { MarkdownCodeLabels, MarkdownFileMentions, MarkdownRenderContext, ReferenceTargets } from './render.tsx'
+import { LoadedRemoteImagesContext } from './RemoteImage.tsx'
 import 'katex/dist/katex.min.css'
 import css from './MarkdownText.module.css'
 
 export type { MarkdownCodeLabels, MarkdownFileMentions } from './render.tsx'
+export type { MarkdownImagePolicy } from './RemoteImage.tsx'
 
 /** One settled full render: parse with math, resolve references, append the footnote section. */
 function renderSettled(
@@ -150,8 +152,10 @@ class StreamingRenderer {
  * streaming message's vocabulary is not final and frozen cached elements
  * must not bake in handlers that could go stale.
  * @returns A GFM document with TeX math rendered through KaTeX; raw HTML,
- * relative links, and unsafe protocols are disabled, while absolute HTTP(S)
- * images render directly.
+ * relative links, and unsafe protocols are disabled; an absolute HTTP(S)
+ * image renders directly only for a host the nearest
+ * `MarkdownImagePolicyProvider` trusts, otherwise as a click-to-load
+ * placeholder naming its host.
  */
 export const MarkdownText = memo(function MarkdownText({ text, streaming = false, codeLabels, fileMentions }: {
   text: string
@@ -161,6 +165,8 @@ export const MarkdownText = memo(function MarkdownText({ text, streaming = false
 }) {
   const streamRef = useRef<StreamingRenderer | null>(null)
   const streamLabelsRef = useRef<MarkdownCodeLabels | undefined>(codeLabels)
+  // Remote images the reader loaded in this message; outlives block remounts.
+  const loadedImagesRef = useRef<Set<string>>(new Set())
   const children = useMemo(() => {
     if (!streaming) {
       streamRef.current = null
@@ -172,5 +178,9 @@ export const MarkdownText = memo(function MarkdownText({ text, streaming = false
     }
     return streamRef.current.render(text)
   }, [text, streaming, codeLabels, fileMentions])
-  return <div className={css.markdown}>{children}</div>
+  return (
+    <LoadedRemoteImagesContext.Provider value={loadedImagesRef.current}>
+      <div className={css.markdown}>{children}</div>
+    </LoadedRemoteImagesContext.Provider>
+  )
 })

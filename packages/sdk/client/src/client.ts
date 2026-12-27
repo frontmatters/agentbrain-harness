@@ -205,6 +205,7 @@ export class HarnessClient {
     if (this.child !== undefined) return
     const child = spawn(this.options.command, this.options.args ?? [], {
       cwd: this.options.cwd,
+      // Full env by default: the child is the agent runtime itself and needs the provider keys the scrub would drop.
       env: this.options.env ?? process.env,
       stdio: ['pipe', 'pipe', 'pipe'],
     })

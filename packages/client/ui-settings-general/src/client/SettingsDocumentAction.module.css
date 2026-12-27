@@ -14,3 +14,23 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* Phone layout (SettingsRoot's breakpoint): the header shares its row with
+   the title, so a long label wraps instead of running under it, and the
+   button grows to a 44px touch target. Two classes so the rule outranks the
+   Button primitive's own size class. */
+@media (max-width: 680px) {
+  .action .open {
+    min-width: 0;
+    height: auto;
+    min-height: 44px;
+    padding: 4px 14px;
+    border-radius: 22px;
+    white-space: normal;
+    text-align: center;
+  }
+
+  .error {
+    max-width: 96px;
+  }
+}

@@ -123,7 +123,7 @@ interface WebPluginRecord {
 }
 
 /** Narrow an unknown parsed JSON value to the `abh.client` declaration, throwing on malformed fields. */
-function parseDshClient(pkgName: string, value: unknown): AbhClientDeclaration | undefined {
+function parseAbhClient(pkgName: string, value: unknown): AbhClientDeclaration | undefined {
   if (value === undefined) return undefined
   if (typeof value !== 'object' || value === null) {
     throw new Error(`client-modules: ${pkgName} has a non-object abh.client declaration`)
@@ -454,7 +454,7 @@ export class ClientModuleRegistry extends Service {
     }
     const pkg = JSON.parse(readFileSync(pkgPath, 'utf8')) as Record<string, unknown>
     const abh = pkg.abh
-    const decl = parseDshClient(
+    const decl = parseAbhClient(
       pkgName,
       abh !== null && typeof abh === 'object' ? (abh as Record<string, unknown>).client : undefined,
     )

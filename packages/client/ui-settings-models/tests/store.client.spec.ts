@@ -174,6 +174,41 @@ describe('ModelsSettingsStore', () => {
     expect(byProvider.get('openai')?.logo).toBeUndefined()
   })
 
+  it('uses the overlay display name for a route that only carries its provider id', async () => {
+    const { face, mirror } = api({
+      describeSettings: () => Promise.resolve(ok({
+        writable: true,
+        hasDocument: false,
+        namespaces: [
+          ...NAMESPACES.filter(namespace => namespace.ns !== 'ui-provider-overlay'),
+          {
+            ns: 'ui-provider-overlay',
+            schema: {},
+            value: {
+              'openai': { displayName: 'OpenAI' },
+              'anthropic': { displayName: '' },
+              'deepseek-official': { displayName: 'Overlay DeepSeek' },
+            },
+            user: {},
+            base: {},
+            applies: 'live' as const,
+            secrets: [],
+            revision: 0,
+          },
+        ] as never,
+      })),
+    })
+    const store = new ModelsSettingsStore(face, settingsSchema, mirror)
+    await store.load()
+    const names = new Map(store.store.getSnapshot().rows.map(row => [row.entry.provider, row.entry.displayName]))
+    // A route named only by its id takes the overlay name.
+    expect(names.get('openai')).toBe('OpenAI')
+    // An empty overlay name is no name: the id stays.
+    expect(names.get('anthropic')).toBe('anthropic')
+    // A route with a name of its own keeps it over the overlay.
+    expect(names.get('deepseek-official')).toBe('DeepSeek')
+  })
+
   it('surfaces a directory failure and keeps the last good rows', async () => {
     const { face, mirror } = api()
     const store = new ModelsSettingsStore(face, settingsSchema, mirror)
@@ -378,6 +413,7 @@ describe('routeDiscovery', () => {
     removable: false,
     apiKeyEnv: undefined,
     credential: undefined,
+    connection: 'unknown',
   })
   const stateWith = (rows: ProviderRow[], nsValue: unknown): ModelsSettingsState => ({
     status: 'ready',
@@ -437,6 +473,7 @@ describe('defaultModelProps', () => {
     removable: false,
     apiKeyEnv: undefined,
     credential: undefined,
+    connection: 'unknown',
   })
   const state = (namespaces: [string, unknown][], rows: ProviderRow[]): ModelsSettingsState => ({
     status: 'ready',

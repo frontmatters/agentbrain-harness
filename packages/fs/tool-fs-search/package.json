@@ -1,7 +1,7 @@
 {
   "name": "@agentbrain-harness/tool-fs-search",
   "description": "Model-facing filesystem discovery tools (glob, grep) backed by the packaged ripgrep binary (@vscode/ripgrep)",
-  "version": "0.1.0-rc.12",
+  "version": "0.1.2",
   "publishConfig": {
     "access": "public"
   },
@@ -36,6 +36,8 @@
     "@agentbrain-harness/schemastery": "workspace:^"
   },
   "peerDependencies": {
+    "@agentbrain-harness/sandbox": "workspace:^",
+    "@agentbrain-harness/sandbox-policy": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",
     "@agentbrain-harness/llm": "workspace:^",
     "@agentbrain-harness/output-retention": "workspace:^",
@@ -48,6 +50,8 @@
     "@agentbrain-harness/cordis": "workspace:^"
   },
   "devDependencies": {
+    "@agentbrain-harness/sandbox": "workspace:^",
+    "@agentbrain-harness/sandbox-policy": "workspace:^",
     "@agentbrain-harness/agent": "workspace:^",
     "@agentbrain-harness/subprocess": "workspace:^",
     "@agentbrain-harness/subprocess-local": "workspace:^",

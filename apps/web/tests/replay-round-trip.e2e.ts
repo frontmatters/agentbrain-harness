@@ -49,7 +49,7 @@ describe('web e2e: fresh round trip through the real assembly', () => {
     browser = await chromium.launch()
     page = await newEnglishPage(browser)
     tripwire = watchConsole(page)
-    await page.goto(scaffold.baseUrl, { waitUntil: 'load' })
+    await page.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })
     await page.waitForSelector('[class*="frame"]', { timeout: 30_000 })
     // Fresh world: connect a Workspace so the composer scenarios start live.
     await connectFreshWorkspace(page, scaffold.workspaceCwd)
@@ -109,6 +109,28 @@ describe('web e2e: fresh round trip through the real assembly', () => {
     expect(result.isError).toBe(false)
     expect(result.content.filter(block => block.type === 'text').map(block => block.text).join(''))
       .toBe(`${scaffold.baseUrl}\n`)
+  })
+
+  it('keeps the browser launch token out of every variable an agent command sees', async () => {
+    // The token signs a browser in to the whole Host API; an agent command
+    // that could read it would bypass authentication from its own sandbox.
+    if (settledSessionId === undefined) throw new Error('the drive turn did not publish a session id')
+    const agent = scaffold.ctx.agents.get(settledSessionId)
+    if (agent === undefined) throw new Error(`the settled Web agent ${settledSessionId} is no longer live`)
+    const token = new URL(scaffold.authenticatedUrl).searchParams.get('token')
+    expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/u)
+    const result = await scaffold.ctx.tools.execute({
+      signal: AbortSignal.timeout(5_000),
+      callId: CallId('web-env-token-probe'),
+      name: 'bash',
+      arguments: { command: 'env', description: 'Print the command environment' },
+      agent,
+    })
+    expect(result.isError).toBe(false)
+    const environment = result.content.filter(block => block.type === 'text').map(block => block.text).join('')
+    expect(environment).toContain(`ABH_WEB_URL=${scaffold.baseUrl}\n`)
+    expect(environment).not.toContain(token!)
+    expect(environment).not.toMatch(/[?&]token=/u)
   })
 
   it.skipIf(MODE === 'record')('rendered the settled turn: markdown, tool row, composer restore', async () => {

@@ -340,8 +340,11 @@
   pointer-events: none;
 }
 
+/* Wraps on a narrow column (390px phone): the workspace chip and the
+   agent-preset chip together are wider than the row there. */
 .heroWorkspaceRow {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 2px;
   min-width: 0;

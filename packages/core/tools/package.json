@@ -1,7 +1,7 @@
 {
   "name": "@agentbrain-harness/tools",
   "description": "Tool registry and execution pipeline for the agentBrain Harness",
-  "version": "0.1.0-rc.12",
+  "version": "0.1.2",
   "publishConfig": {
     "access": "public"
   },
@@ -45,6 +45,8 @@
     "@agentbrain-harness/code-runtime": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",
     "@agentbrain-harness/llm": "workspace:^",
+    "@agentbrain-harness/sandbox": "workspace:^",
+    "@agentbrain-harness/sandbox-policy": "workspace:^",
     "@agentbrain-harness/scope": "workspace:^",
     "@agentbrain-harness/session": "workspace:^",
     "@agentbrain-harness/system-prompt": "workspace:^",
@@ -59,6 +61,8 @@
     "@agentbrain-harness/code-runtime": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",
     "@agentbrain-harness/llm": "workspace:^",
+    "@agentbrain-harness/sandbox": "workspace:^",
+    "@agentbrain-harness/sandbox-policy": "workspace:^",
     "@agentbrain-harness/scope": "workspace:^",
     "@agentbrain-harness/session": "workspace:^",
     "@agentbrain-harness/system-prompt": "workspace:^",

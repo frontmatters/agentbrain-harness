@@ -58,3 +58,22 @@
 .chevron {
   flex: none;
 }
+
+/* Phone layout (the Settings dialog's 680px breakpoint): the label takes the
+   full width and the control drops below it when both do not fit; the
+   control grows to a 44px touch target. */
+@media (max-width: 680px) {
+  .row {
+    flex-wrap: wrap;
+  }
+
+  .rowText {
+    flex: 1 1 200px;
+    padding-right: 0;
+  }
+
+  .selector {
+    height: 44px;
+    border-radius: 22px;
+  }
+}

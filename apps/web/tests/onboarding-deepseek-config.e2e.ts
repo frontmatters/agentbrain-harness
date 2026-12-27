@@ -43,7 +43,7 @@ describe.skipIf(MODE === 'record')('web e2e: first-run default-provider credenti
     // local model"; block the discovery probe so the API-key path shows
     // deterministically.
     await page.route('**/llm.discoverModels', route => route.abort())
-    await page.goto(scaffold.baseUrl, { waitUntil: 'load' })
+    await page.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })
     await page.waitForSelector('[class*="frame"]', { timeout: 30_000 })
   }, 120_000)
 
@@ -84,7 +84,7 @@ describe.skipIf(MODE === 'record')('web e2e: first-run default-provider credenti
     const initial = await captureStableAria(page, '[role="dialog"]', scaffold.workspaceCwd)
     await compareOrRefreshGolden(MISSING_EXPECTED, initial, MODE)
 
-    const secret = `dsh_onboarding_${randomBytes(12).toString('hex')}`
+    const secret = `abh_onboarding_${randomBytes(12).toString('hex')}`
     await keyInput.fill(secret)
     await credentialStep.getByRole('button', { name: 'Save and continue' }).click()
     await credentialStep.waitFor({ state: 'detached', timeout: 15_000 })

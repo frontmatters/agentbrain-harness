@@ -13,7 +13,10 @@ import {
   parsePyprojectRequirements,
   parseVendoredRows,
   render,
+  SHARP_PACKAGE,
+  sharpDistributionFromManifest,
   tierExternalDeps,
+  verifySharpPayloads,
   virtualManifest,
 } from './gen-third-party-notices.ts'
 
@@ -341,5 +344,65 @@ describe('manifestPatterns', () => {
       'native/landlock-run/packages/*/package.json',
       'examples/*/package.json',
     ])
+  })
+})
+
+describe('sharp native payload disclosure', () => {
+  const manifest = {
+    name: SHARP_PACKAGE,
+    version: '9.1.0',
+    license: 'Apache-2.0',
+    optionalDependencies: {
+      '@img/sharp-linux-x64': '9.1.0',
+      '@img/sharp-libvips-linux-x64': '4.2.0',
+      '@img/sharp-win32-x64': '9.1.0',
+      '@img/sharp-webcontainers-wasm32': '9.1.0',
+    },
+  }
+
+  it('derives every declared payload with its family license, independent of the host', () => {
+    expect(sharpDistributionFromManifest(manifest)).toEqual({
+      sharpVersion: '9.1.0',
+      payloads: [
+        { name: '@img/sharp-libvips-linux-x64', version: '4.2.0', license: 'LGPL-3.0-or-later' },
+        { name: '@img/sharp-linux-x64', version: '9.1.0', license: 'Apache-2.0' },
+        { name: '@img/sharp-webcontainers-wasm32', version: '9.1.0', license: 'Apache-2.0' },
+        { name: '@img/sharp-win32-x64', version: '9.1.0', license: 'Apache-2.0 AND LGPL-3.0-or-later' },
+      ],
+    })
+  })
+
+  it('verifies installed payloads and skips the ones this host does not install', () => {
+    const distribution = sharpDistributionFromManifest(manifest)
+    const installed = new Map([
+      ['@img/sharp-linux-x64', { name: '@img/sharp-linux-x64', version: '9.1.0', license: 'Apache-2.0' }],
+      ['@img/sharp-libvips-linux-x64', { name: '@img/sharp-libvips-linux-x64', version: '4.2.0', license: 'LGPL-3.0-or-later' }],
+    ])
+    expect(verifySharpPayloads(distribution, name => installed.get(name))).toBe(2)
+  })
+
+  it('fails when an installed payload disagrees with its declared version or family license', () => {
+    const distribution = sharpDistributionFromManifest(manifest)
+    expect(() => verifySharpPayloads(distribution, name => (name === '@img/sharp-libvips-linux-x64'
+      ? { name, version: '4.2.0', license: 'GPL-3.0-or-later' }
+      : undefined))).toThrow('does not match sharp\'s declared version 4.2.0 and its family license LGPL-3.0-or-later')
+    expect(() => verifySharpPayloads(distribution, name => (name === '@img/sharp-linux-x64'
+      ? { name, version: '9.0.0', license: 'Apache-2.0' }
+      : undefined))).toThrow('does not match sharp\'s declared version 9.1.0')
+  })
+
+  it('rejects a wrong identity, a missing libvips payload, and an unreviewed payload kind', () => {
+    expect(() => sharpDistributionFromManifest({ ...manifest, name: 'sharp-fork' })).toThrow(`expected ${SHARP_PACKAGE} manifest`)
+    expect(() => sharpDistributionFromManifest({ ...manifest, optionalDependencies: { '@img/sharp-linux-x64': '9.1.0' } }))
+      .toThrow('declares no @img/sharp-libvips-* payload')
+    expect(() => sharpDistributionFromManifest({
+      ...manifest,
+      optionalDependencies: { ...manifest.optionalDependencies, '@img/colour': '1.0.0' },
+    })).toThrow('@img/colour matches no reviewed payload family')
+  })
+
+  it('needs no runtime authorization: the payloads are disclosed, not tiered as direct dependencies', () => {
+    expect(isOwnerAuthorizedRuntime('@img/sharp-libvips-linux-x64')).toBe(false)
+    expect(isPermissive('Apache-2.0')).toBe(true)
   })
 })

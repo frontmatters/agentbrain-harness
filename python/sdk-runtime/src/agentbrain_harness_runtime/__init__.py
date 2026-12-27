@@ -140,8 +140,8 @@ def _node_launch_args() -> tuple[str, str]:
     bin_js = (
         node_root
         / "node_modules"
-        / "@deepseek-ai"
-        / "abh-sdk-jsonrpc-demo"
+        / "@agentbrain-harness"
+        / "sdk-jsonrpc-demo"
         / "lib"
         / "packaged-bin.js"
     )

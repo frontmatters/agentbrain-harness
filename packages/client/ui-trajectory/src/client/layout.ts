@@ -840,8 +840,10 @@ function sourceImage(block: Record<string, unknown>): string | undefined {
 function safeImageSource(value: string): string | undefined {
   if (value.startsWith('data:image/') || value.startsWith('blob:')) return value
   try {
-    const protocol = new URL(value).protocol
-    return protocol === 'http:' || protocol === 'https:' ? value : undefined
+    // Return the parsed form: the raw string may carry whitespace or control
+    // characters the parser drops, and the renderer decides on this value.
+    const url = new URL(value)
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.href : undefined
   } catch {
     return undefined
   }

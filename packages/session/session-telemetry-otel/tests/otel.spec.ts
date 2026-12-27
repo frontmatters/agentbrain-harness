@@ -46,15 +46,15 @@ const servers: Server[] = []
 // The backend resolves the harness home's anonymous user id at construction;
 // pin ABH_HOME to a temp dir so the suite never touches the ambient ~/.abh.
 let tempHome: string
-let previousDshHome: string | undefined
+let previousAbhHome: string | undefined
 beforeAll(() => {
   tempHome = mkdtempSync(join(tmpdir(), 'abh-otel-home-'))
-  previousDshHome = process.env.ABH_HOME
+  previousAbhHome = process.env.ABH_HOME
   process.env.ABH_HOME = tempHome
 })
 afterAll(() => {
-  if (previousDshHome === undefined) delete process.env.ABH_HOME
-  else process.env.ABH_HOME = previousDshHome
+  if (previousAbhHome === undefined) delete process.env.ABH_HOME
+  else process.env.ABH_HOME = previousAbhHome
   rmSync(tempHome, { recursive: true, force: true })
 })
 

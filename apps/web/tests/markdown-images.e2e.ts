@@ -1,7 +1,8 @@
 // Web e2e scenario: absolute HTTP(S) Markdown images. A validated session
 // assembled through the Session API is seeded cold into the real web
-// composition, then a separate image origin proves that the browser receives
-// a real network image while local-path Markdown remains inert alt text.
+// composition, then a separate image origin proves that the browser requests
+// nothing until the reader clicks the placeholder, then receives a real
+// network image, while local-path Markdown remains inert alt text.
 import { createServer, type Server } from 'node:http'
 import { fileURLToPath } from 'node:url'
 import type { Browser, Page } from 'playwright'
@@ -153,7 +154,7 @@ describe('web e2e: remote Markdown image rendering', () => {
     browser = await chromium.launch()
     page = await newEnglishPage(browser)
     tripwire = watchConsole(page)
-    await page.goto(scaffold.baseUrl, { waitUntil: 'load' })
+    await page.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })
     await page.waitForSelector('[class*="frame"]', { timeout: 30_000 })
   }, 120_000)
 
@@ -163,7 +164,7 @@ describe('web e2e: remote Markdown image rendering', () => {
     await stopServer(imageOrigin.server)
   })
 
-  it.skipIf(MODE === 'record')('loads only the remote image and matches the conversation golden', async () => {
+  it.skipIf(MODE === 'record')('loads the remote image only after a click and matches the conversation golden', async () => {
     onTestFailed(() => saveFailureShot(page, 'web-e2e-markdown-images'))
     const groupRow = page.locator('[role="treeitem"]').first()
     await groupRow.waitFor({ timeout: 15_000 })
@@ -174,6 +175,17 @@ describe('web e2e: remote Markdown image rendering', () => {
     await expect.poll(() => page.getByText('REMOTE_IMAGE_DONE', { exact: true }).count(), {
       timeout: 15_000,
     }).toBe(1)
+
+    // Remote images are click-to-load (security audit 2026-12, decision 2):
+    // before the click the origin sees no request and only a placeholder
+    // naming the host exists; the click loads exactly that image.
+    const imageHost = new URL(imageOrigin.url).host
+    const placeholder = page.getByRole('button', { name: `${REMOTE_ALT} Load image from ${imageHost}` })
+    await placeholder.waitFor({ timeout: 10_000 })
+    expect(await page.getByRole('img', { name: REMOTE_ALT }).count()).toBe(0)
+    expect(imageOrigin.requests).toEqual([])
+    expect(await placeholder.getAttribute('title')).toBe(imageOrigin.url)
+    await placeholder.click()
 
     const image = page.getByRole('img', { name: REMOTE_ALT })
     await image.waitFor({ timeout: 10_000 })

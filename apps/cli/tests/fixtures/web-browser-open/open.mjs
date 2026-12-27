@@ -22,7 +22,15 @@ export default async function open(url) {
   if (process.env.BROWSER_OPEN_TEST_FAILURE !== undefined) {
     throw new Error(process.env.BROWSER_OPEN_TEST_FAILURE)
   }
-  const response = await fetch(url)
+  const exchange = await fetch(url, { redirect: 'manual' })
+  const setCookie = exchange.headers.get('set-cookie')
+  const location = exchange.headers.get('location')
+  if (exchange.status !== 303 || setCookie === null || location === null) {
+    throw new Error(`browser authentication exchange returned HTTP ${exchange.status}`)
+  }
+  const response = await fetch(new URL(location, url), {
+    headers: { cookie: setCookie.split(';', 1)[0] },
+  })
   const html = await response.text()
   console.log(`abh browser-open: ${JSON.stringify({
     url,
@@ -30,6 +38,8 @@ export default async function open(url) {
     bootManifest: html.includes('__ABH_BOOT__'),
     apiKeyPresent: process.env.DEEPSEEK_API_KEY !== undefined,
     abhHomePresent: process.env.ABH_HOME !== undefined,
+    // This module runs inside the real opener helper: its argv must not name the launch URL.
+    helperArgvHasUrl: [...process.execArgv, ...process.argv].some(arg => arg.includes(new URL(url).search)),
   })}`)
   // The Windows launcher writes the server-exit marker only while its helper
   // remains alive, so the assembled test detects an early helper exit.

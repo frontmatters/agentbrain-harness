@@ -453,7 +453,7 @@ Source: [`packages/shell/bash-sandbox/src/index.ts:35`](../packages/shell/bash-s
 
 ## `@agentbrain-harness/client-connection`
 
-Requires: `webServer`
+Requires: `webServer` · `credentials`
 
 ```ts config-catalog
 /** Plugin config: the deployment's non-loopback serving authorities. */
@@ -463,22 +463,24 @@ export interface ConnectionConfig {
    * port-less `host` matching any port. The /api trust fence refuses any
    * request whose Host is neither loopback nor listed here, so a
    * non-loopback (`0.0.0.0`) deployment must declare the names it is reached
-   * by (the abh CLI derives the machine's LAN IP literals itself). An entry
-   * that is not a bare, canonical authority fails the plugin load.
+   * by; the Web runtime derives LAN IP literals from an active all-interface
+   * bind. An entry that is not a bare, canonical authority fails plugin load.
    */
   trustedHosts?: string[]
+  /** Absolute browser-session lifetime in days. Default: 30. */
+  cookieMaxAgeDays?: number
   /** Maximum buffered JSON body for every `/api` request. */
   maxRequestBodyBytes?: number
 }
 ```
 
-Source: [`packages/client/connection/src/index.ts:50`](../packages/client/connection/src/index.ts)
+Source: [`packages/client/connection/src/index.ts:55`](../packages/client/connection/src/index.ts)
 
 <a id="agentbrain-harnessclient-hmr"></a>
 
 ## `@agentbrain-harness/client-hmr`
 
-Requires: `clientModules` · `webServer`
+Requires: `clientModules` · `webServer` · `connection`
 
 ```ts config-catalog
 /** Plugin config, validated by the same-named schemastery schema. */
@@ -488,7 +490,7 @@ export interface Config {
 }
 ```
 
-Source: [`packages/client/hmr/src/index.ts:31`](../packages/client/hmr/src/index.ts)
+Source: [`packages/client/hmr/src/index.ts:44`](../packages/client/hmr/src/index.ts)
 
 <a id="agentbrain-harnesscode-runtime-worker-thread"></a>
 
@@ -525,7 +527,7 @@ export interface Config {
 }
 ```
 
-Source: [`packages/code-runtime/code-runtime-worker-thread/src/index.ts:25`](../packages/code-runtime/code-runtime-worker-thread/src/index.ts)
+Source: [`packages/code-runtime/code-runtime-worker-thread/src/index.ts:27`](../packages/code-runtime/code-runtime-worker-thread/src/index.ts)
 
 <a id="agentbrain-harnesscompaction-basic"></a>
 
@@ -746,7 +748,7 @@ export type Config = LocalConfig
 
 Depends on: [`LocalConfig`](#agentbrain-harnessfs-local)
 
-Source: [`packages/fs/fs-sandbox/src/index.ts:49`](../packages/fs/fs-sandbox/src/index.ts)
+Source: [`packages/fs/fs-sandbox/src/index.ts:71`](../packages/fs/fs-sandbox/src/index.ts)
 
 <a id="agentbrain-harnessgoal"></a>
 
@@ -897,7 +899,7 @@ Source: [`packages/host/directory-picker-browse/src/index.ts:181`](../packages/h
 
 ## `@agentbrain-harness/host-frontend-static`
 
-Requires: `webServer`
+Requires: `webServer` · `connection`
 
 ```ts config-catalog
 /** Plugin config: the dist anchor. */
@@ -907,7 +909,7 @@ export interface Config {
 }
 ```
 
-Source: [`packages/host/frontend-static/src/index.ts:28`](../packages/host/frontend-static/src/index.ts)
+Source: [`packages/host/frontend-static/src/index.ts:34`](../packages/host/frontend-static/src/index.ts)
 
 <a id="agentbrain-harnesshost-plugin-inventory"></a>
 
@@ -1733,6 +1735,14 @@ export interface Config {
   runnerFailureSignatures?: string[]
   /** Positive timeout for each functional probe; zero would mean unbounded to Node. */
   probeTimeoutMs?: number
+  /**
+   * Let `workspace-write` run under Landlock. Off by default: Landlock is
+   * `partial` (it cannot express the secret-read and host-config-write deny
+   * lists), so a command could read the harness credentials and write the
+   * workspace's git hooks. Without it, Landlock serves `read-only` only and a
+   * `workspace-write` wrap fails closed, naming bubblewrap.
+   */
+  allowLandlockWorkspaceWrite?: boolean
 }
 ```
 
@@ -1763,7 +1773,7 @@ export interface Config {
 
 Depends on: [`SandboxMode`](subsystems/sandbox.md)
 
-Source: [`packages/sandbox/sandbox-policy/src/index.ts:67`](../packages/sandbox/sandbox-policy/src/index.ts)
+Source: [`packages/sandbox/sandbox-policy/src/index.ts:96`](../packages/sandbox/sandbox-policy/src/index.ts)
 
 <a id="agentbrain-harnesssdk-jsonrpc-server"></a>
 
@@ -1826,7 +1836,7 @@ export interface Config {
 export type JsonlCompression = 'zstd' | 'none'
 ```
 
-Source: [`packages/session/session-persistence-jsonl/src/index.ts:60`](../packages/session/session-persistence-jsonl/src/index.ts)
+Source: [`packages/session/session-persistence-jsonl/src/index.ts:61`](../packages/session/session-persistence-jsonl/src/index.ts)
 
 <a id="agentbrain-harnesssession-persistence-sqlite"></a>
 
@@ -2088,7 +2098,7 @@ export interface Config {
 }
 ```
 
-Source: [`packages/skill/skill/src/index.ts:283`](../packages/skill/skill/src/index.ts)
+Source: [`packages/skill/skill/src/index.ts:303`](../packages/skill/skill/src/index.ts)
 
 <a id="agentbrain-harnessskill-filesystem"></a>
 
@@ -2278,15 +2288,15 @@ export interface Config {
    * fails.
    */
   cwd?: string
-  /** Provider route the child runtime initializes with (default `deepseek-official`). */
+  /** Provider route the child runtime initializes with (default `default`, the provider-neutral route). */
   provider: string
-  /** Model the child runtime initializes with (default `deepseek-v4-flash`). */
+  /** Model the child runtime initializes with (default `gpt-5`). */
   model: string
   /** Optional per-request output-token cap for the child runtime. */
   maxTokens?: number
   /**
    * Extra environment variables for the child process — e.g. the child
-   * runtime's own `DEEPSEEK_API_KEY`, or `ABH_CORDIS_CONFIG` naming its
+   * runtime's own `ABH_LLM_API_KEY`, or `ABH_CORDIS_CONFIG` naming its
    * config. Forwarded on top of a credential-scrubbed copy of the parent
    * env, so an explicit key here reaches the child while ambient secrets do
    * not leak implicitly.
@@ -2630,7 +2640,7 @@ export interface Config {
 }
 ```
 
-Source: [`packages/shell/tool-bash-persistent/src/index.ts:432`](../packages/shell/tool-bash-persistent/src/index.ts)
+Source: [`packages/shell/tool-bash-persistent/src/index.ts:434`](../packages/shell/tool-bash-persistent/src/index.ts)
 
 <a id="agentbrain-harnesstool-fs"></a>
 
@@ -2869,7 +2879,7 @@ export interface Config {
 }
 ```
 
-Source: [`packages/fs/tool-str-replace-editor/src/index.ts:497`](../packages/fs/tool-str-replace-editor/src/index.ts)
+Source: [`packages/fs/tool-str-replace-editor/src/index.ts:499`](../packages/fs/tool-str-replace-editor/src/index.ts)
 
 <a id="agentbrain-harnesstool-subagent"></a>
 
@@ -3078,7 +3088,7 @@ export interface Config {
 export type ToolPresentationMode = 'native' | 'code' | 'both'
 ```
 
-Source: [`packages/core/tools/src/index.ts:654`](../packages/core/tools/src/index.ts)
+Source: [`packages/core/tools/src/index.ts:659`](../packages/core/tools/src/index.ts)
 
 <a id="agentbrain-harnesstypert-loader"></a>
 
@@ -3173,7 +3183,7 @@ export interface Config {
 }
 ```
 
-Source: [`packages/bundle/web-app/src/index.ts:42`](../packages/bundle/web-app/src/index.ts)
+Source: [`packages/bundle/web-app/src/index.ts:44`](../packages/bundle/web-app/src/index.ts)
 
 <a id="agentbrain-harnessweb-fetch-http"></a>
 
@@ -3350,6 +3360,7 @@ These load from a `cordis.yml` entry with no `config:` block; they declare no co
 - `@agentbrain-harness/client-ui-tool` ([`packages/client/ui-tool/src/index.ts`](../packages/client/ui-tool/src/index.ts))
 - `@agentbrain-harness/client-ui-trajectory` ([`packages/client/ui-trajectory/src/index.ts`](../packages/client/ui-trajectory/src/index.ts))
 - `@agentbrain-harness/client-ui-user-questions` ([`packages/client/ui-user-questions/src/index.ts`](../packages/client/ui-user-questions/src/index.ts))
+- `@agentbrain-harness/client-ui-whats-new` ([`packages/client/ui-whats-new/src/index.ts`](../packages/client/ui-whats-new/src/index.ts))
 - `@agentbrain-harness/client-ui-workflow-run` ([`packages/client/ui-workflow-run/src/index.ts`](../packages/client/ui-workflow-run/src/index.ts))
 - `@agentbrain-harness/client-ui-workspace` ([`packages/client/ui-workspace/src/index.ts`](../packages/client/ui-workspace/src/index.ts))
 - `@agentbrain-harness/command-compact` — requires `commands` · `compaction` ([`packages/compaction/command-compact/src/index.ts`](../packages/compaction/command-compact/src/index.ts))

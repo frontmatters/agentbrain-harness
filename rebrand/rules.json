@@ -11,8 +11,9 @@
   ],
 
   "keep": {
-    "$comment": "Never rewritten. Matched before any rule runs and restored afterwards.",
+    "$comment": "Never rewritten. Matched before any rule runs and restored afterwards. A line carrying the marker `rebrand:keep` is kept whole: that is how a deliberate deprecated alias for an upstream name (resolveDshHome, DeepSeekHarness, the project-dsh skill source) survives both --apply and --verify. Keep such lines few and greppable.",
     "patterns": [
+      "(?:^|(?<=\\n))[^\\n]*rebrand:keep[^\\n]*",
       "DEEPSEEK_API_KEY",
       "DEEPSEEK_BASE_URL",
       "api\\.deepseek\\.com",
@@ -37,6 +38,12 @@
       "replace": "@agentbrain-harness\\\\/"
     },
     {
+      "name": "scope as a split path segment",
+      "$comment": "Python builds node_modules paths segment by segment: / \"@deepseek-ai\" / \"dsh-sdk-jsonrpc-demo\". Same mapping as the joined form: scope changes and the dsh- prefix drops. The abh- alternative repairs trees where the module-prefix rule already ran on the second segment.",
+      "find": "\"@deepseek-ai\"(\\s*/\\s*)\"(?:dsh|abh)-",
+      "replace": "\"@agentbrain-harness\"\\1\""
+    },
+    {
       "name": "remaining scope",
       "find": "@deepseek-ai/",
       "replace": "@agentbrain-harness/"
@@ -47,6 +54,18 @@
       "replace": "@agentbrain-harness\\\\/"
     },
     {
+      "name": "bare scope",
+      "$comment": "The scope without a package after it: prose (`@deepseek-ai` organization) and quoted path segments. Runs after every slash form.",
+      "find": "@deepseek-ai(?![A-Za-z0-9_/\\\\-])",
+      "replace": "@agentbrain-harness"
+    },
+    {
+      "name": "repository URL owner",
+      "$comment": "github.com/deepseek-ai/deepseek-harness is upstream's home; the fork's public repository is frontmatters/agentbrain-harness. Matches the owner without the npm @, and also the half-rebranded deepseek-ai/agentbrain-harness that the slug rule alone produces. Limited to *-harness so a vendor path such as deepseek-ai/DeepSeek-V3 survives.",
+      "find": "(?<![@A-Za-z0-9_.-])deepseek-ai/(?:deepseek|agentbrain)-harness(?![A-Za-z0-9_])",
+      "replace": "frontmatters/agentbrain-harness"
+    },
+    {
       "name": "repository slug",
       "find": "deepseek-harness",
       "replace": "agentbrain-harness"
@@ -55,6 +74,12 @@
       "name": "python module slug",
       "find": "deepseek_harness",
       "replace": "agentbrain_harness"
+    },
+    {
+      "name": "product class names",
+      "$comment": "DeepSeekHarness, DeepSeekHarnessOptions, DeepSeekHarnessConfig: the SDK's public classes name the product, not the vendor. AgentBrain is the fork's identifier casing (AgentBrainMemory, AgentBrainContext).",
+      "find": "(?<![A-Za-z0-9_])DeepSeekHarness",
+      "replace": "AgentBrainHarness"
     },
     {
       "name": "product name",
@@ -69,6 +94,12 @@
       "replace": "abh-"
     },
     {
+      "name": "brand after a string escape",
+      "$comment": "Rollup virtual-module ids are written '\\0dsh-css:' and a fixture PTY prompt '\\ndsh> '. In source text the 0 or n of the escape is a word character, so every other lookbehind refuses it; the virtual ids then reach published bundle module ids.",
+      "find": "(?<=\\\\[0nrt])dsh(?![A-Za-z0-9_])",
+      "replace": "abh"
+    },
+    {
       "name": "environment prefix",
       "find": "DSH_",
       "replace": "ABH_"
@@ -77,6 +108,12 @@
       "name": "bare command, home dir and manifest key",
       "$comment": "Matches dsh, .dsh and dsh.profile; the lookbehind is what protects the word handshake.",
       "find": "(?<![A-Za-z0-9_-])dsh(?![A-Za-z0-9_-])",
+      "replace": "abh"
+    },
+    {
+      "name": "kebab suffix",
+      "$comment": "project-dsh, user-dsh, powered-by-dsh, fake-dsh. The bare rule excludes a leading hyphen and the module-prefix rule needs a trailing one, so a trailing -dsh fell between them. -dsh- in the middle of a name stays with the module-prefix rule.",
+      "find": "(?<=[A-Za-z0-9]-)dsh(?![A-Za-z0-9_-])",
       "replace": "abh"
     },
     {
@@ -91,22 +128,44 @@
       "replace": "abh"
     },
     {
+      "name": "snake and dunder tokens",
+      "$comment": "__dsh_main__, __dsh_program__, plugin_dsh_base_web, $dsh_e2b_env, __dshWebServer, toolu_dsh_fixture. The other rules all refuse an underscore on one side, which is what kept these alive. A letter or digit on either side still blocks the match, so handshake and dshell stay untouched.",
+      "find": "(?<![A-Za-z0-9])dsh(?=_)|(?<=_)dsh(?![a-z0-9])",
+      "replace": "abh"
+    },
+    {
       "name": "PascalCase identifiers",
       "$comment": "DshEnvironment, DshEnvironmentKey.",
       "find": "(?<![A-Za-z0-9_])Dsh(?=[A-Z])",
+      "replace": "Abh"
+    },
+    {
+      "name": "embedded PascalCase segment",
+      "$comment": "resolveDshHome, parseDshArgs, isInternalDsh, PrivateDshVersion: Dsh as an inner camelCase segment. The PascalCase rule only matches at the start of an identifier. Requires a lowercase letter or digit before and no lowercase letter after, so prose words are not touched.",
+      "find": "(?<=[a-z0-9])Dsh(?![a-z])",
       "replace": "Abh"
     }
   ],
 
   "path_renames": [
     {
-      "$comment": "Applied to file and directory names, deepest first.",
-      "find": "(?<![A-Za-z0-9_])dsh([-_.])",
-      "replace": "abh\\1"
+      "$comment": "Applied to file and directory names, deepest first. A bare trailing dsh (the .dsh directory) is included.",
+      "find": "(?<![A-Za-z0-9_])dsh(?=[-_.]|$)",
+      "replace": "abh"
+    },
+    {
+      "$comment": "Python import packages: deepseek_harness, deepseek_harness_runtime. The content rules rewrote every import to agentbrain_harness while the directories kept the upstream name, so nothing imported.",
+      "find": "deepseek_harness",
+      "replace": "agentbrain_harness"
+    },
+    {
+      "$comment": "Files named for the product slug, such as deepseek-harness-runtime.json.",
+      "find": "deepseek-harness",
+      "replace": "agentbrain-harness"
     }
   ],
 
-  "skip_dirs": ["node_modules", ".git", ".dist", ".generated", ".cache", "lib"],
+  "skip_dirs": ["node_modules", ".git", ".dist", "dist", ".generated", ".cache", "lib"],
 
   "skip_paths": [
     {
@@ -120,6 +179,10 @@
     {
       "path": "docs/fork",
       "$comment": "Documents the rename mapping, so it quotes upstream names on purpose. Sweeping it rewrites the left column of every table into the right one and destroys the record."
+    },
+    {
+      "path": ".agents/notes/implemented/process/2026-12-08-rebrand-rule-gaps-and-sdk-neutral-defaults.md",
+      "$comment": "Records which upstream forms the rules missed, so it quotes them on purpose, like docs/fork."
     },
     {
       "path": ".claude",

@@ -6,8 +6,23 @@
 import type { Context } from '@agentbrain-harness/cordis'
 import { FsError } from '@agentbrain-harness/fs'
 import type { FsInfo, FsTarget } from '@agentbrain-harness/fs'
+import type { SandboxExecutionPolicy } from '@agentbrain-harness/sandbox'
+import type {} from '@agentbrain-harness/sandbox-policy'
 import type { ToolExecution } from '@agentbrain-harness/tools'
 import { sessionResolveOptions } from './session-cwd.ts'
+
+/**
+ * The calling session's sandbox policy for a read, so a confining backend
+ * fences secret reads by THIS session's mode (a `danger-full-access`
+ * session reads unfenced even when the deployment default confines).
+ * @param ctx - the plugin context; consults the optional `sandboxPolicy` service.
+ * @param exec - the current tool execution (its session selects the policy).
+ * @returns the policy, or `undefined` when the filesystem does not confine.
+ */
+export function sessionReadPolicy(ctx: Context, exec: ToolExecution): SandboxExecutionPolicy | undefined {
+  if (ctx.fs.sandboxMode === undefined) return undefined
+  return ctx.get('sandboxPolicy')?.resolve(exec.agent === undefined ? {} : { session: exec.agent.session })
+}
 
 /**
  * Resolve a model-supplied path, observe absence, and require a regular file.

@@ -1,7 +1,7 @@
 {
   "name": "@agentbrain-harness/commands",
   "description": "Plugin-owned human command registry for agentBrain Harness UIs",
-  "version": "0.1.0-rc.12",
+  "version": "0.1.2",
   "publishConfig": {
     "access": "public"
   },
@@ -56,25 +56,25 @@
     "@agentbrain-harness/agent": "workspace:^",
     "@agentbrain-harness/attachment": "workspace:^",
     "@agentbrain-harness/brand": "workspace:^",
+    "@agentbrain-harness/cordis": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",
     "@agentbrain-harness/llm": "workspace:^",
     "@agentbrain-harness/scope": "workspace:^",
     "@agentbrain-harness/session": "workspace:^",
-    "@agentbrain-harness/typert-protocol": "workspace:^",
-    "@agentbrain-harness/cordis": "workspace:^"
+    "@agentbrain-harness/typert-protocol": "workspace:^"
   },
   "dependencies": {
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@agentbrain-harness/agent": "workspace:^",
     "@agentbrain-harness/attachment": "workspace:^",
     "@agentbrain-harness/brand": "workspace:^",
+    "@agentbrain-harness/cordis": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",
     "@agentbrain-harness/llm": "workspace:^",
     "@agentbrain-harness/scope": "workspace:^",
     "@agentbrain-harness/session": "workspace:^",
-    "@agentbrain-harness/typert-protocol": "workspace:^",
-    "@agentbrain-harness/cordis": "workspace:^"
+    "@agentbrain-harness/typert-protocol": "workspace:^"
   }
 }

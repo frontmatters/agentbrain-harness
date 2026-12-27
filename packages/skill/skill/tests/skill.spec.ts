@@ -4,6 +4,7 @@ import { bindScopeParent, createScope, scopeOf } from '@agentbrain-harness/scope
 import SkillRegistry, {
   isModelInvocable,
   isUserInvocable,
+  normalizeSkillSource,
   renderSkillContent,
   type SkillCandidate,
   type SkillDefinition,
@@ -56,6 +57,35 @@ function scopedSkills(ctx: Context): SkillRegistry {
   if (skills === undefined) throw new Error('skills service missing')
   return skills
 }
+
+describe('legacy skill sources', () => {
+  // A provider built against the upstream release reports the upstream
+  // spelling; the service hands every consumer the current one.
+  const legacyProject = 'project-dsh' // rebrand:keep — upstream value under test
+  const legacyUser = 'user-dsh' // rebrand:keep — upstream value under test
+
+  it('maps the upstream spellings and passes anything else through', () => {
+    expect(normalizeSkillSource(legacyProject)).toBe('project-abh')
+    expect(normalizeSkillSource(legacyUser)).toBe('user-abh')
+    expect(normalizeSkillSource('project-agents')).toBe('project-agents')
+    expect(normalizeSkillSource('custom-source')).toBe('custom-source')
+  })
+
+  it('normalizes listed summaries and loaded definitions', async () => {
+    const ctx = new Context()
+    await ctx.plugin(SkillRegistry)
+    registerProvider(ctx, new MemoryProvider([
+      { ...memorySkill('legacy-project', 'Legacy project', 10), source: legacyProject },
+      { ...memorySkill('legacy-user', 'Legacy user', 20), source: legacyUser },
+    ]))
+    const listed = await ctx.skills.list()
+    expect(listed.map(skill => [skill.name, skill.source])).toEqual([
+      ['legacy-project', 'project-abh'],
+      ['legacy-user', 'user-abh'],
+    ])
+    expect((await ctx.skills.get('legacy-user'))?.source).toBe('user-abh')
+  })
+})
 
 describe('SkillRegistry registry', () => {
   it('registers providers, resolves duplicates first-wins, and disposes providers', async () => {

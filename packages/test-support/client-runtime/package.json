@@ -1,7 +1,7 @@
 {
   "name": "@agentbrain-harness/client-test-runtime",
   "description": "jsdom slot test runtime: real Cordis Context + SlotRegistry + UI renderer with test-owned session/workspace doubles for feature specs",
-  "version": "0.1.0-rc.12",
+  "version": "0.1.2",
   "publishConfig": {
     "access": "public"
   },
@@ -29,29 +29,30 @@
   "dependencies": {
     "@testing-library/dom": "^10.4.1",
     "@testing-library/react": "^16.3.2",
-    "vitest": "^4.1.8"
+    "vitest": "^4.1.12"
   },
   "peerDependencies": {
     "@agentbrain-harness/client-runtime": "workspace:^",
-    "@agentbrain-harness/client-ui-slots": "workspace:^",
     "@agentbrain-harness/client-ui-renderer": "workspace:^",
+    "@agentbrain-harness/client-ui-slots": "workspace:^",
+    "@agentbrain-harness/cordis": "workspace:^",
     "@agentbrain-harness/host-apiproxy": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",
-    "@agentbrain-harness/cordis": "workspace:^",
     "react": "^18.2.0",
     "react-dom": "^18.2.0"
   },
   "devDependencies": {
     "@agentbrain-harness/client-runtime": "workspace:^",
-    "@agentbrain-harness/client-ui-slots": "workspace:^",
     "@agentbrain-harness/client-ui-renderer": "workspace:^",
+    "@agentbrain-harness/client-ui-slots": "workspace:^",
+    "@agentbrain-harness/cordis": "workspace:^",
     "@agentbrain-harness/host-apiproxy": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",
     "@types/react": "~18.3.1",
     "@types/react-dom": "~18.3.0",
-    "@agentbrain-harness/cordis": "workspace:^",
     "react": "^18.2.0",
-    "react-dom": "^18.2.0"
+    "react-dom": "^18.2.0",
+    "vite": "^8.4.6"
   },
   "files": [
     "lib/index.js",

@@ -11,6 +11,8 @@ import type { Config, JsonSchemaNode, PostToolDecision, ToolExecutionResult } fr
 import type { Agent } from '@agentbrain-harness/agent'
 import { Session, SessionId } from '@agentbrain-harness/session'
 import type { JsonValue, SessionEventMap } from '@agentbrain-harness/session'
+import ApprovalService, { type ApprovalOutcome, type ApprovalRequest } from '@agentbrain-harness/user-approval'
+import SandboxPolicyService from '@agentbrain-harness/sandbox-policy'
 
 const testToolSignal = new AbortController().signal
 
@@ -1860,5 +1862,258 @@ describe('per-agent presentation', () => {
 
     await expect(systemPrompt.assemble({ scope: agent }))
       .rejects.toThrow('mode "both" requires a code runtime')
+  })
+})
+
+describe('run_code approval outside danger-full-access', () => {
+  type Mode = 'read-only' | 'workspace-write' | 'danger-full-access'
+
+  /**
+   * The real policy service: the mode comes from the calling session's
+   * `sandbox/mode` events, else the deployment default.
+   */
+  async function provideSandboxMode(ctx: Context, mode: Mode): Promise<void> {
+    await ctx.plugin(SandboxPolicyService, { mode, workspaceRoot: '/workspace' })
+  }
+
+  /**
+   * An agent whose session has an open turn, as ApprovalService.request
+   * requires, optionally carrying its own `sandbox/mode` override.
+   */
+  function turnAgent(override?: Mode): Agent {
+    const events: { type: string; data?: unknown }[] = [{ type: 'turn/start' }]
+    if (override !== undefined) events.push({ type: 'sandbox/mode', data: { mode: override } })
+    return {
+      id: SessionId('approval-agent'),
+      session: { id: 'approval-agent', header: { cwd: '/workspace' }, events, append: () => ({}) },
+    } as unknown as Agent
+  }
+
+  async function approvalSetup(mode: Mode) {
+    const harness = await setup()
+    await harness.ctx.plugin(ApprovalService, { policy: 'ask' })
+    await provideSandboxMode(harness.ctx, mode)
+    const seen: ApprovalRequest[] = []
+    let evaluated = 0
+    harness.runtime.behavior = () => {
+      evaluated += 1
+      return Promise.resolve({ logs: ['ran'], value: 'marker' })
+    }
+    return { ...harness, seen, evaluated: () => evaluated }
+  }
+
+  /** The first text block of a result. */
+  function textOf(result: ToolExecutionResult): string {
+    return result.content[0]?.type === 'text' ? result.content[0].text : ''
+  }
+
+  it('resolves the mode per session: a read-only session under a danger-full-access default asks', async () => {
+    const { ctx, seen, evaluated } = await approvalSetup('danger-full-access')
+    ctx.on('approval/request', (req) => {
+      seen.push(req)
+      return Promise.resolve<ApprovalOutcome>('rejected')
+    })
+
+    const result = await runCode(ctx, 'return 1', { agent: turnAgent('read-only') })
+
+    expect(seen).toHaveLength(1)
+    expect(seen[0]?.reason).toContain('"read-only"')
+    expect(result.isError).toBe(true)
+    expect(evaluated()).toBe(0)
+  })
+
+  it('runs an agent-less call under a danger-full-access default without asking', async () => {
+    const { ctx, seen, evaluated } = await approvalSetup('danger-full-access')
+    ctx.on('approval/request', (req) => {
+      seen.push(req)
+      return Promise.resolve<ApprovalOutcome>('rejected')
+    })
+
+    const result = await runCode(ctx, 'return 1')
+
+    expect(result.isError).toBe(false)
+    expect(seen).toHaveLength(0)
+    expect(evaluated()).toBe(1)
+  })
+
+  it('cancels and evaluates nothing when the call is aborted while the approval is pending', async () => {
+    const { ctx, evaluated } = await approvalSetup('workspace-write')
+    const controller = new AbortController()
+    let asked!: () => void
+    const pending = new Promise<void>((resolve) => { asked = resolve })
+    // An answerer that never decides: only the abort can settle the ask.
+    ctx.on('approval/request', () => {
+      asked()
+      return new Promise<ApprovalOutcome>(() => {})
+    })
+
+    const running = runCode(ctx, 'return 1', { agent: turnAgent(), signal: controller.signal })
+    await pending
+    controller.abort('user stopped the turn')
+    const result = await running
+
+    expect(result.isError).toBe(true)
+    expect(evaluated()).toBe(0)
+    expect(textOf(result)).toBe('Error: approval for running this run_code program was cancelled; nothing was executed')
+  })
+
+  it('does not run the program when the abort lands after allowed-once', async () => {
+    const { ctx, seen, evaluated } = await approvalSetup('workspace-write')
+    const controller = new AbortController()
+    const agent = turnAgent()
+    // Abort when the service logs the decided outcome: the grant is final, and
+    // run_code has not yet resumed past the approval.
+    const session = agent.session as unknown as { append: (type: string, data: unknown) => void }
+    session.append = (type: string) => {
+      if (type === 'approval/decided') controller.abort('stopped after the grant')
+    }
+    ctx.on('approval/request', (req) => {
+      seen.push(req)
+      return Promise.resolve<ApprovalOutcome>('allowed-once')
+    })
+
+    const result = await runCode(ctx, 'return 1', { agent, signal: controller.signal })
+
+    expect(seen).toHaveLength(1)
+    expect(result.isError).toBe(true)
+    expect(evaluated()).toBe(0)
+  })
+
+  it('asks under workspace-write and evaluates nothing when the user rejects', async () => {
+    const { ctx, runtime, seen, evaluated } = await approvalSetup('workspace-write')
+    ctx.on('approval/request', (req) => {
+      seen.push(req)
+      return Promise.resolve<ApprovalOutcome>('rejected')
+    })
+    const agent = turnAgent()
+
+    const result = await runCode(ctx, 'return 1', { agent, description: 'Write the marker file' })
+
+    expect(seen).toHaveLength(1)
+    expect(seen[0]).toMatchObject({ agent, toolName: RUN_CODE_NAME, callId: 'call-1' })
+    expect(seen[0]?.reason).toContain('workspace-write')
+    expect(seen[0]?.reason).toContain('Write the marker file')
+    expect(evaluated()).toBe(0)
+    expect(runtime.lastRequest).toBeUndefined()
+    expect(result.isError).toBe(true)
+    expect(result.content[0]).toMatchObject({ type: 'text' })
+    const text = result.content[0]?.type === 'text' ? result.content[0].text : ''
+    expect(text).toContain('the user rejected running this run_code program')
+  })
+
+  it('evaluates nothing when the approval is cancelled', async () => {
+    const { ctx, evaluated } = await approvalSetup('read-only')
+    ctx.on('approval/request', () => Promise.resolve<ApprovalOutcome>('cancelled'))
+
+    const result = await runCode(ctx, 'return 1', { agent: turnAgent() })
+
+    expect(evaluated()).toBe(0)
+    expect(result.isError).toBe(true)
+    const text = result.content[0]?.type === 'text' ? result.content[0].text : ''
+    expect(text).toContain('approval for running this run_code program was cancelled')
+  })
+
+  it('fails closed when a substitute approval service answers outside the outcome vocabulary', async () => {
+    // ApprovalService itself normalizes rogue answers to 'unavailable'; a
+    // composition may provide its own `approval` service, so run_code must not
+    // treat an unknown outcome as consent.
+    const harness = await setup()
+    await provideSandboxMode(harness.ctx, 'workspace-write')
+    let evaluated = 0
+    harness.runtime.behavior = () => {
+      evaluated += 1
+      return Promise.resolve({ logs: [] })
+    }
+    const substitute = { request: () => Promise.resolve('allowed-always' as unknown as ApprovalOutcome) }
+    harness.ctx.provide('approval', substitute as unknown as ApprovalService)
+
+    const result = await runCode(harness.ctx, 'return 1', { agent: turnAgent() })
+
+    expect(evaluated).toBe(0)
+    expect(harness.runtime.lastRequest).toBeUndefined()
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toContain('unreachable variant in ApprovalOutcome: "allowed-always"')
+  })
+
+  it('fails closed when no answerer can decide', async () => {
+    const { ctx, evaluated } = await approvalSetup('workspace-write')
+
+    const result = await runCode(ctx, 'return 1', { agent: turnAgent() })
+
+    expect(evaluated()).toBe(0)
+    expect(result.isError).toBe(true)
+    const text = result.content[0]?.type === 'text' ? result.content[0].text : ''
+    expect(text).toContain('no approval channel is available')
+  })
+
+  it('fails closed without an approval service or without an agent', async () => {
+    const harness = await setup()
+    await provideSandboxMode(harness.ctx, 'workspace-write')
+    let evaluated = 0
+    harness.runtime.behavior = () => {
+      evaluated += 1
+      return Promise.resolve({ logs: [] })
+    }
+
+    const noService = await runCode(harness.ctx, 'return 1', { agent: turnAgent() })
+    expect(noService.isError).toBe(true)
+    expect(noService.content[0]).toMatchObject({ text: expect.stringContaining('no approval service is composed') as string })
+
+    await harness.ctx.plugin(ApprovalService, { policy: 'ask' })
+    harness.ctx.on('approval/request', () => Promise.resolve<ApprovalOutcome>('allowed-once'))
+    const noAgent = await runCode(harness.ctx, 'return 1')
+    expect(noAgent.isError).toBe(true)
+    expect(noAgent.content[0]).toMatchObject({ text: expect.stringContaining('no agent to route it through') as string })
+    expect(evaluated).toBe(0)
+  })
+
+  it('runs the program once when the user allows it once', async () => {
+    const { ctx, seen, evaluated } = await approvalSetup('workspace-write')
+    const controller = new AbortController()
+    ctx.on('approval/request', (req) => {
+      seen.push(req)
+      return Promise.resolve<ApprovalOutcome>('allowed-once')
+    })
+    const agent = turnAgent()
+
+    const first = await runCode(ctx, 'return 1', { agent, signal: controller.signal })
+    expect(first).toMatchObject({ isError: false, content: [{ type: 'text', text: 'ran\nmarker' }] })
+    expect(evaluated()).toBe(1)
+    expect(seen).toHaveLength(1)
+    expect(seen[0]?.signal).toBe(controller.signal)
+
+    // allowed-once is not a standing grant: the next call asks again.
+    await runCode(ctx, 'return 1', { agent })
+    expect(seen).toHaveLength(2)
+    expect(evaluated()).toBe(2)
+  })
+
+  it('asks nothing under danger-full-access', async () => {
+    const { ctx, seen, evaluated } = await approvalSetup('danger-full-access')
+    ctx.on('approval/request', (req) => {
+      seen.push(req)
+      return Promise.resolve<ApprovalOutcome>('rejected')
+    })
+
+    const result = await runCode(ctx, 'return 1', { agent: turnAgent() })
+
+    expect(result.isError).toBe(false)
+    expect(seen).toHaveLength(0)
+    expect(evaluated()).toBe(1)
+  })
+
+  it('asks nothing when no sandbox policy is composed (nothing in the process is sandboxed)', async () => {
+    const harness = await setup()
+    await harness.ctx.plugin(ApprovalService, { policy: 'ask' })
+    const seen: ApprovalRequest[] = []
+    harness.ctx.on('approval/request', (req) => {
+      seen.push(req)
+      return Promise.resolve<ApprovalOutcome>('rejected')
+    })
+
+    const result = await runCode(harness.ctx, 'return 1', { agent: turnAgent() })
+
+    expect(result.isError).toBe(false)
+    expect(seen).toHaveLength(0)
   })
 })

@@ -224,3 +224,77 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* Phone layout (below the 680px breakpoint the plugin settings tab also
+   uses). The 188px nav rail would leave the content ~100px, so the panel
+   becomes a single column on a grid: the title and the header actions share
+   the top row, the section nav becomes a horizontally scrolling row of the
+   same cells, and the options take the full width. `.nav` and `.content`
+   step out of the box tree (display: contents) so their children can be
+   placed on that grid without changing the DOM. Touch targets are 44px. */
+@media (max-width: 680px) {
+  .panel {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr);
+    grid-template-areas:
+      'title header'
+      'nav nav'
+      'options options';
+    width: calc(100vw - 16px);
+    max-width: none;
+    height: calc(100dvh - 16px);
+    border-radius: 16px;
+  }
+
+  .nav,
+  .content {
+    display: contents;
+  }
+
+  .navTitle {
+    grid-area: title;
+    align-self: center;
+    padding: 12px 0 0 20px;
+  }
+
+  .header {
+    grid-area: header;
+    align-items: center;
+    height: auto;
+    min-width: 0;
+    padding: 12px 8px 0 8px;
+  }
+
+  .navList {
+    grid-area: nav;
+    flex-direction: row;
+    gap: 4px;
+    padding: 8px 12px;
+    overflow-x: auto;
+    border-bottom: 1px solid var(--ab-web-alias-border-l2);
+  }
+
+  .navCell {
+    flex: none;
+    height: 44px;
+    padding: 0 14px 0 12px;
+  }
+
+  .navLabel {
+    overflow: visible;
+    text-overflow: clip;
+  }
+
+  .close {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    border-radius: 22px;
+  }
+
+  .options {
+    grid-area: options;
+    padding: 8px 16px 24px;
+  }
+}

@@ -2,13 +2,25 @@
 
 import type { RpcResult } from '@agentbrain-harness/host-apiproxy/api'
 
-/** Trust fence applied before a Host RPC channel reaches its handler. */
-export type ConnectionRpcAuthority = 'trusted-host' | 'loopback'
+/** HTTP request facts consumed by browser trust and authentication. */
+export interface ConnectionTrustRequest {
+  /** Request headers supplied by either the Fetch or node:http representation. */
+  readonly headers: Headers | Readonly<Record<string, string | readonly string[] | undefined>>
+}
 
-/** Registration policy for one logical RPC channel. */
-export interface ConnectionRpcHandlerOptions {
-  /** Browser authority accepted by every endpoint in this channel. */
-  readonly authority: ConnectionRpcAuthority
+/** HTTP status returned before dispatch, or undefined when the request may proceed. */
+export type ConnectionRequestRejection = 401 | 403 | undefined
+
+/** Root/index request facts used by the browser-token exchange. */
+export interface ConnectionIndexRequest extends ConnectionTrustRequest {
+  readonly method?: string | undefined
+  readonly url?: string | undefined
+}
+
+/** Root/index response operations owned by the browser-token exchange; an array header value writes one header line per element. */
+export interface ConnectionIndexResponse {
+  writeHead(status: number, headers?: Readonly<Record<string, string | string[]>>): unknown
+  end(body?: string): unknown
 }
 
 /** Handler invoked after Connection has decoded the transport envelope. */
@@ -24,16 +36,14 @@ export type ConnectionRpcEndpointMatcher = (endpoint: string) => boolean
 /** Host registry for logical RPC channels carried by the current transport. */
 export interface HostConnectionRpc {
   /**
-   * Register one absolute channel prefix and its trust policy.
+   * Register one authenticated absolute channel prefix.
    * @param channel - absolute logical channel such as `/rpc`.
    * @param handler - decoded endpoint handler returning the existing RPC result shape.
-   * @param options - channel trust policy.
    * @returns asynchronous disposer removing the channel and its physical route.
    */
   handle(
     channel: string,
     handler: ConnectionRpcHandler,
-    options: ConnectionRpcHandlerOptions,
   ): () => Promise<void>
 
   /**
@@ -41,14 +51,12 @@ export interface HostConnectionRpc {
    * @param channel - reserved shared channel; currently `/api`.
    * @param matches - synchronous endpoint ownership test.
    * @param handler - decoded endpoint handler returning the existing RPC result shape.
-   * @param options - trust policy for every endpoint claimed by this interceptor.
    * @returns asynchronous disposer removing the interceptor.
    */
   intercept(
     channel: '/api',
     matches: ConnectionRpcEndpointMatcher,
     handler: ConnectionRpcHandler,
-    options: ConnectionRpcHandlerOptions,
   ): () => Promise<void>
 }
 
@@ -56,6 +64,29 @@ export interface HostConnectionRpc {
 export interface HostConnectionHandle {
   /** Generic RPC channel registry. */
   readonly rpc: HostConnectionRpc
+
+  /**
+   * Apply Connection's Host/Origin checks and browser authentication to
+   * another Web route.
+   * @param request - request headers from the HTTP or upgrade request.
+   * @returns rejection status, or undefined when the route may accept the request.
+   */
+  requestRejection(request: ConnectionTrustRequest): ConnectionRequestRejection
+
+  /**
+   * Authenticate one frontend index request, owning a token redirect or 401.
+   * @param request - root or configured-index HTTP request.
+   * @param response - response owned when the result is false.
+   * @returns true only when the frontend may serve index.html.
+   */
+  authorizeIndex(request: ConnectionIndexRequest, response: ConnectionIndexResponse): boolean
+
+  /**
+   * Add the fresh process token to an ordinary Web application URL.
+   * @param baseUrl - clean canonical browser origin.
+   * @returns root URL accepted by {@link authorizeIndex} for initial login.
+   */
+  authenticatedUrl(baseUrl: string): string
 }
 
 /** Client caller for logical RPC channels carried by the current transport. */

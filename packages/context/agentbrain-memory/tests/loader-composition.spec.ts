@@ -53,6 +53,9 @@ async function loadComposition(brain: string): Promise<Context> {
     '- name: \'@agentbrain-harness/skill-filesystem\'',
     '  config:',
     `    agentBrainHome: ${JSON.stringify(brain)}`,
+    // The user roots stay inside the scratch root, so skills on the host cannot join the catalog.
+    `    abhHome: ${JSON.stringify(join(root!, 'abh-home'))}`,
+    `    agentsHome: ${JSON.stringify(join(root!, 'agents-home'))}`,
     '    includeDefaultRoots: true',
     '    includeAgentBrainRoots: true',
     '    watch: false',

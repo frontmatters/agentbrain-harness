@@ -29,10 +29,13 @@ interface BrowserOpenRecord {
   bootManifest: boolean
   apiKeyPresent: boolean
   abhHomePresent: boolean
+  helperArgvHasUrl: boolean
 }
 
 function normalizeLocalUrl(url: string): string {
-  return url.replace(/:\d+$/, ':{{port}}')
+  return url
+    .replace(/:\d+/u, ':{{port}}')
+    .replace(/token=[^&]+/u, 'token={{token}}')
 }
 
 describe.skipIf(!builtArtifactsExist)('abh web browser-open assembled snapshot', () => {
@@ -78,6 +81,7 @@ describe.skipIf(!builtArtifactsExist)('abh web browser-open assembled snapshot',
       bootManifest: opened.bootManifest,
       apiKeyPresent: opened.apiKeyPresent,
       abhHomePresent: opened.abhHomePresent,
+      helperArgvHasUrl: opened.helperArgvHasUrl,
       stderr: result.stderr,
     }).toMatchInlineSnapshot(`
       {
@@ -85,9 +89,10 @@ describe.skipIf(!builtArtifactsExist)('abh web browser-open assembled snapshot',
         "apiKeyPresent": false,
         "bootManifest": true,
         "exitCode": 0,
-        "openedUrl": "http://127.0.0.1:{{port}}",
+        "helperArgvHasUrl": false,
+        "openedUrl": "http://127.0.0.1:{{port}}/?token={{token}}",
         "opening": true,
-        "readyUrl": "http://127.0.0.1:{{port}}",
+        "readyUrl": "http://127.0.0.1:{{port}}/?token={{token}}",
         "status": 200,
         "stderr": "",
       }
@@ -124,7 +129,6 @@ describe.skipIf(!builtArtifactsExist)('abh web browser-open assembled snapshot',
     const readyUrl = /abh web: (http:\/\/[^\s]+)/u.exec(result.stdout)?.[1]
     const diagnostic = result.stderr.split(/\r?\n/u)
       .find(line => line.startsWith('web-app: could not open the default browser because '))
-      ?.replace(/http:\/\/127\.0\.0\.1:\d+/u, 'http://127.0.0.1:{{port}}')
 
     expect({
       diagnostic,
@@ -134,11 +138,11 @@ describe.skipIf(!builtArtifactsExist)('abh web browser-open assembled snapshot',
       readyUrl: readyUrl === undefined ? undefined : normalizeLocalUrl(readyUrl),
     }).toMatchInlineSnapshot(`
       {
-        "diagnostic": "web-app: could not open the default browser because fixture desktop unavailable; visit http://127.0.0.1:{{port}} manually",
+        "diagnostic": "web-app: could not open the default browser because fixture desktop unavailable; use the abh web URL printed at startup",
         "exitCode": 0,
         "opened": false,
         "opening": true,
-        "readyUrl": "http://127.0.0.1:{{port}}",
+        "readyUrl": "http://127.0.0.1:{{port}}/?token={{token}}",
       }
     `)
   })
@@ -183,7 +187,7 @@ describe.skipIf(!builtArtifactsExist)('abh web browser-open assembled snapshot',
         "exitCode": 0,
         "opened": false,
         "opening": false,
-        "readyUrl": "http://127.0.0.1:{{port}}",
+        "readyUrl": "http://127.0.0.1:{{port}}/?token={{token}}",
         "stderr": "",
       }
     `)

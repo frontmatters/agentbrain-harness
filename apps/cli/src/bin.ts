@@ -11,7 +11,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { loadLayeredEnv } from '@agentbrain-harness/app-boot'
-import { parseDshArgs } from './args.ts'
+import { parseAbhArgs } from './args.ts'
 
 // Both the source tree (apps/cli/src) and the bundled bin (apps/cli/lib) sit
 // one directory under apps/cli, so the checked-in manifest resolves with the
@@ -24,10 +24,14 @@ function readVersion(): string {
   return typeof manifest.version === 'string' ? manifest.version : '0.0.0'
 }
 
-const invocation = parseDshArgs(process.argv.slice(2), readVersion())
+const version = readVersion()
+const invocation = parseAbhArgs(process.argv.slice(2), version)
 
 switch (invocation.mode) {
   case 'profile': {
+    // One line after an update, before the profile's own output.
+    const { printUpdateNotice, realUpdateNoticeDeps } = await import('./update-notice.ts')
+    printUpdateNotice(realUpdateNoticeDeps({ version, profile: invocation.profile, args: invocation.args }))
     const { runProfile } = await import('./profile-boot.ts')
     let args = invocation.args
     // The web surface is a long-running server: reconcile against an already

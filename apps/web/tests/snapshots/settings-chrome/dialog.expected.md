@@ -46,3 +46,6 @@
   - button "Queue":
     - text: Queue
     - img
+  - text: Trusted image hosts Images in replies load only after a click. Images from these hosts and their subdomains load directly. No trusted hosts yet
+  - textbox "Host, for example example.com"
+  - button "Add" [disabled]

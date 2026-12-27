@@ -1,7 +1,7 @@
 {
   "name": "@agentbrain-harness/e2b",
   "description": "Shared E2B sandbox lifecycle for agentBrain Harness provider adapters",
-  "version": "0.1.0-rc.12",
+  "version": "0.1.2",
   "publishConfig": {
     "access": "public"
   },
@@ -32,17 +32,17 @@
   ],
   "license": "MIT",
   "peerDependencies": {
-    "@agentbrain-harness/invariants": "workspace:^",
-    "@agentbrain-harness/cordis": "workspace:^"
+    "@agentbrain-harness/cordis": "workspace:^",
+    "@agentbrain-harness/invariants": "workspace:^"
   },
   "dependencies": {
-    "e2b": "2.29.1",
-    "@agentbrain-harness/schemastery": "workspace:^"
+    "@agentbrain-harness/schemastery": "workspace:^",
+    "e2b": "2.68.0"
   },
   "devDependencies": {
+    "@agentbrain-harness/cordis": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",
     "@agentbrain-harness/loader-smoke": "workspace:^",
-    "@agentbrain-harness/sandbox-policy": "workspace:^",
-    "@agentbrain-harness/cordis": "workspace:^"
+    "@agentbrain-harness/sandbox-policy": "workspace:^"
   }
 }

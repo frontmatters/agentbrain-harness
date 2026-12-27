@@ -11,7 +11,7 @@
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { existsSync } from 'node:fs'
-import { mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, symlink, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { Context } from '@agentbrain-harness/cordis'
@@ -20,6 +20,8 @@ import SystemPrompt from '@agentbrain-harness/system-prompt'
 import ToolRuntime, { TOOL_ABORTED_BEFORE_DISPATCH } from '@agentbrain-harness/tools'
 import LocalSubprocessRuntime from '@agentbrain-harness/subprocess-local'
 import * as ToolFsSearch from '@agentbrain-harness/tool-fs-search'
+import SandboxPolicyService from '@agentbrain-harness/sandbox-policy'
+import type { SandboxMode } from '@agentbrain-harness/sandbox'
 
 const testToolSignal = new AbortController().signal
 
@@ -196,5 +198,60 @@ describe('search tools over the real subprocess service + the packaged rg', () =
       expect(result.error).toMatchObject({ info: { name: 'SearchError', code: 'SEARCH_FAILED' } })
       expect(text(result)).toContain('could not start')
     })
+  })
+})
+
+describe('grep under a sandbox policy: the shared secret-read deny list', () => {
+  // ripgrep runs unconfined, so the tool drops matches inside the deny list
+  // the confined shell and the file tools also refuse.
+  const saved = { HOME: process.env.HOME, ABH_HOME: process.env.ABH_HOME }
+  let home: string
+
+  async function boot(mode: SandboxMode): Promise<void> {
+    home = await mkdtemp(join(tmpdir(), 'abh-search-deny-'))
+    await mkdir(join(home, '.abh'))
+    await mkdir(join(home, '.ssh'))
+    await writeFile(join(home, '.abh', '.credentials.yaml'), 'browser-session: needle-secret\n')
+    await writeFile(join(home, '.ssh', 'id_x'), 'needle-key\n')
+    await writeFile(join(home, 'notes.md'), 'needle-note\n')
+    await symlink(join(home, '.abh', '.credentials.yaml'), join(home, 'innocent.txt'))
+    process.env.HOME = home
+    process.env.ABH_HOME = join(home, '.abh')
+    ctx = new Context()
+    await ctx.plugin(SystemPrompt)
+    await ctx.plugin(ToolRuntime)
+    await ctx.plugin(LocalSubprocessRuntime)
+    await ctx.plugin(SandboxPolicyService, { mode, workspaceRoot: home })
+    await ctx.plugin(ToolFsSearch, { sampleOverCapGlobResults: true })
+  }
+
+  const homeAgent = () => ({ session: { id: 'session-deny', events: [], header: { id: 'session-deny', cwd: home } } })
+
+  afterEach(async () => {
+    for (const [name, value] of Object.entries(saved)) {
+      if (value === undefined) Reflect.deleteProperty(process.env, name)
+      else process.env[name] = value
+    }
+    await rm(home, { recursive: true, force: true })
+  })
+
+  // Explicit targets: a directory walk would skip the hidden `.abh`/`.ssh`
+  // anyway, so only a named path proves the filter rather than rg's defaults.
+  const secretTargets = ['.abh/.credentials.yaml', '.ssh/id_x', 'innocent.txt']
+
+  it('drops matches in the harness credentials, an SSH key and a symlink to them; keeps a normal file', async () => {
+    await boot('workspace-write')
+    for (const path of secretTargets) {
+      const result = await call('grep', { pattern: 'needle', path }, homeAgent())
+      expect([path, result.isError, text(result)]).toEqual([path, false, 'No matches found'])
+    }
+    expect(text(await call('grep', { pattern: 'needle', path: 'notes.md' }, homeAgent()))).toContain('needle-note')
+  })
+
+  it('danger-full-access searches them unfenced', async () => {
+    await boot('danger-full-access')
+    for (const path of secretTargets) {
+      expect(text(await call('grep', { pattern: 'needle', path }, homeAgent()))).toMatch(/needle-(secret|key)/)
+    }
   })
 })

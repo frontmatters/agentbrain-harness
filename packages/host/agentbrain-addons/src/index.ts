@@ -8,6 +8,7 @@ import type {} from '@agentbrain-harness/skill'
 // taken at the default preset's scope, not the empty host-global layer.
 import type {} from '@agentbrain-harness/agent-presets'
 import { resolveAgentBrainHome } from '@agentbrain-harness/home-paths'
+import { scrubbedParentEnv } from '@agentbrain-harness/launch-environment'
 import { Remote, TypertRemoteService } from '@agentbrain-harness/typert-protocol'
 import type { AddonCheckResult, AddonId, AddonInfo, AddonInventorySnapshot, AddonMutationResult, AddonTestResult, SkillDetail, SkillInventorySnapshot } from './types.ts'
 
@@ -42,11 +43,12 @@ function commandExitCode(error: ExecFileException | null): number {
   return error.code
 }
 
+/** Run the addon manager with the shared child-environment scrub: it never sees provider credentials. */
 function run(command: string, args: readonly string[]): Promise<CommandResult> {
   return new Promise((resolve) => {
     execFile(command, [...args], {
       encoding: 'utf8', timeout: ADDON_COMMAND_TIMEOUT_MS,
-      maxBuffer: ADDON_COMMAND_MAX_OUTPUT_BYTES, windowsHide: true,
+      maxBuffer: ADDON_COMMAND_MAX_OUTPUT_BYTES, windowsHide: true, env: scrubbedParentEnv(),
     }, (error, stdout, stderr) => {
       resolve({ stdout, stderr, code: commandExitCode(error) })
     })

@@ -238,6 +238,11 @@
     - id: ui-brand-official
       name: '@agentbrain-harness/client-ui-brand-official'
 
+    # What's new entry above Settings at the sidebar foot; its Host half
+    # registers the durable seen-state section.
+    - id: ui-whats-new
+      name: '@agentbrain-harness/client-ui-whats-new'
+
     - id: ui-attachment
       name: '@agentbrain-harness/client-ui-attachment'
 

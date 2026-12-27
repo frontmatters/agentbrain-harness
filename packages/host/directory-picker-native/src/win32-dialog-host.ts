@@ -9,7 +9,18 @@
 
 import { spawn, type StdioOptions } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
+import { scrubbedParentEnv } from '@agentbrain-harness/launch-environment'
 import type { Win32DialogWorkerData } from './win32-dialog-worker.ts'
+
+/**
+ * The dialog child's environment: the shared scrubbed parent environment (no
+ * provider credentials) plus the one fact it needs.
+ * @param title - the dialog title.
+ * @returns a fresh environment for the dialog child.
+ */
+export function dialogWorkerEnv(title: string): Record<string, string> {
+  return { ...scrubbedParentEnv(), ABH_DIALOG_TITLE: title }
+}
 
 /**
  * Spawn the dialog child process. Built consumers launch the bundled CJS
@@ -21,7 +32,7 @@ import type { Win32DialogWorkerData } from './win32-dialog-worker.ts'
  * @returns the spawned child process.
  */
 export function spawnDialogWorker(data: Win32DialogWorkerData): ReturnType<typeof spawn> {
-  const env = { ...process.env, ABH_DIALOG_TITLE: data.title }
+  const env = dialogWorkerEnv(data.title)
   const stdio: StdioOptions = ['ignore', 'inherit', 'inherit', 'ipc']
   /* v8 ignore next 3 -- the built-output arm: tests always run unbuilt (src/) */
   if (!import.meta.url.endsWith('.ts')) {

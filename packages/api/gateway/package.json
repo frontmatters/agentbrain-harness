@@ -1,7 +1,7 @@
 {
   "name": "@agentbrain-harness/api-gateway",
   "description": "Typert Remote Host dispatcher and Client API endpoint",
-  "version": "0.1.0-rc.12",
+  "version": "0.1.2",
   "publishConfig": {
     "access": "public"
   },
@@ -60,16 +60,16 @@
   },
   "peerDependencies": {
     "@agentbrain-harness/client-connection": "workspace:^",
+    "@agentbrain-harness/cordis": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",
-    "@agentbrain-harness/typert-registry": "workspace:^",
-    "@agentbrain-harness/cordis": "workspace:^"
+    "@agentbrain-harness/typert-registry": "workspace:^"
   },
   "devDependencies": {
     "@agentbrain-harness/client-connection": "workspace:^",
+    "@agentbrain-harness/cordis": "workspace:^",
     "@agentbrain-harness/host-webserver": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",
     "@agentbrain-harness/typert-registry": "workspace:^",
-    "@agentbrain-harness/cordis": "workspace:^",
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   }
 }

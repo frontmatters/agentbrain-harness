@@ -3,7 +3,9 @@ import { ApprovalRequestId } from '../src/index.ts'
 import type {
   ApprovalRequestId as ApprovalRequestIdType, CordisDynamicPluginId,
 } from '../src/types.ts'
-import { AGENT_A, AGENT_B, CLIENT_CODE, setup, running } from './helpers.ts'
+import {
+  AGENT_A, AGENT_B, CLIENT_CODE, requestFor, runApproved, setup, running,
+} from './helpers.ts'
 
 /**
  * The runner's own chain on a real cordis tree: define records without running,
@@ -147,7 +149,7 @@ describe('dynamic runner definitions', () => {
 })
 
 describe('dynamic runner dispatch', () => {
-  it('starts a host-only package immediately, with no request and no approval', async () => {
+  it('asks approval before a host-only package runs, and evaluates nothing until it is given', async () => {
     const { ctx, runner, gateway } = await setup()
     const { pluginId, packageId } = define(runner, {
       sessionId: AGENT_A.id, name: 'doubler', purpose: 'p', host: HOST_CODE,
@@ -155,24 +157,154 @@ describe('dynamic runner dispatch', () => {
 
     const receipt = await runner.run(AGENT_A, pluginId, packageId, 'run')
 
+    // Host code runs in this process with host authority, so a model-authored
+    // host-only Package waits for a person exactly like one with a browser half.
     expect(receipt).toEqual({
       ok: true,
-      status: 'running',
+      status: 'awaiting-approval',
       pluginId,
       packageId,
       pluginRunId: 'run-1',
-      waitingFor: [],
-      currentPackageId: packageId,
       mode: 'run',
+      waitingFor: [],
+      nextPackageId: packageId,
     })
+    const request = requestFor(gateway, pluginId)
+    expect(gateway.events).toEqual([['cordis/request-run', {
+      requestId: request.requestId,
+      agentId: AGENT_A.id,
+      pluginId,
+      packageId,
+      mode: 'run',
+      name: 'doubler',
+      purpose: 'p',
+      requiresApproval: true,
+      hasClientHalf: false,
+    }]])
+    expect(ctx.get('dynDoubler')).toBeUndefined()
+    await expect(runner.invoke(pluginId, 'run-1' as never, 'double', { value: 21 }))
+      .resolves.toMatchObject({ code: 'plugin-not-running' })
+    expect(runner.inventory()[0]?.latestRun).toMatchObject({ status: 'awaiting-approval', requiresApproval: true })
+
+    // The person approves: the host half starts, and with no browser half that
+    // start settles the request on the host; a late page answer is ignored.
+    const half = await runner.runHostHalf(AGENT_A, pluginId, packageId, 'run', request.requestId)
+    expect(half).toEqual({ ok: true, pluginId, packageId, pluginRunId: 'run-1', waitingFor: [], startedHere: true })
+    await expect(runner.resolveRequestRun(request.requestId, { ok: true, pluginRunId: 'run-1' as never }))
+      .resolves.toEqual({ accepted: false })
+
     expect(ctx.get('dynDoubler')).toEqual({ ok: true })
-    // Its own business: the only announcement is the run-state one.
-    expect(gateway.events).toEqual([
-      ['cordis/dynamic-package', { pluginId, packageId, pluginRunId: 'run-1', name: 'doubler' }],
-    ])
     await expect(runner.invoke(pluginId, 'run-1' as never, 'double', { value: 21 }))
       .resolves.toEqual({ ok: true, value: 42 })
+    expect(runner.inventory()[0]).toMatchObject({
+      currentPackageId: packageId,
+      latestRun: { status: 'running', host: { status: 'running' }, client: { status: 'absent' } },
+    })
+    expect(gateway.events.map(([name]) => name)).toEqual([
+      'cordis/request-run', 'cordis/dynamic-package', 'cordis/request-run-resolved',
+    ])
+    expect(gateway.events.at(-1)?.[1]).toMatchObject({ outcome: 'approved' })
     expect(running(runner, AGENT_A)).toEqual([{ id: pluginId, running: true }])
+  })
+
+  it('starts nothing for a host-only package the user declines', async () => {
+    const { ctx, runner, gateway } = await setup()
+    gateway.answer = 'reject'
+    const { pluginId, packageId } = define(runner, {
+      sessionId: AGENT_A.id, name: 'doubler', purpose: 'p', host: HOST_CODE,
+    })
+
+    await expect(runner.run(AGENT_A, pluginId, packageId, 'run'))
+      .resolves.toMatchObject({ ok: true, status: 'awaiting-approval' })
+    await gateway.answering
+
+    expect(ctx.get('dynDoubler')).toBeUndefined()
+    expect(running(runner, AGENT_A)).toEqual([{ id: pluginId, running: false }])
+    expect(gateway.events.map(([name]) => name)).toEqual(['cordis/request-run', 'cordis/request-run-resolved'])
+    expect(gateway.events.at(-1)?.[1]).toMatchObject({ outcome: 'rejected' })
+    // The half that never existed stays absent; the host half never started.
+    expect(runner.inventory()[0]?.latestRun).toMatchObject({
+      status: 'rejected',
+      host: { status: 'stopped' },
+      client: { status: 'absent' },
+    })
+  })
+
+  it('settles a host-only request on the host, so a page that reloads before answering cannot orphan it', async () => {
+    const { runner, gateway } = await setup()
+    const { pluginId, packageId } = define(runner, {
+      sessionId: AGENT_A.id, name: 'doubler', purpose: 'p', host: HOST_CODE,
+    })
+    await runner.run(AGENT_A, pluginId, packageId, 'run')
+    const { requestId } = requestFor(gateway, pluginId)
+
+    // The approving page starts the host half and is gone before it could answer.
+    await expect(runner.runHostHalf(AGENT_A, pluginId, packageId, 'run', requestId))
+      .resolves.toMatchObject({ ok: true })
+
+    expect(gateway.events.at(-1)).toEqual(['cordis/request-run-resolved', { requestId, outcome: 'approved' }])
+    // What a reloaded page reconciles from: a running attempt, no open request.
+    expect(runner.inventory()[0]?.latestRun).toMatchObject({ status: 'running' })
+    expect(runner.inventory()[0]?.latestRun?.approvalRequestId).toBeUndefined()
+    // And the plugin is not wedged behind a request nobody can answer.
+    await expect(runner.run(AGENT_A, pluginId, packageId, 'run'))
+      .resolves.toMatchObject({ ok: true, status: 'starting' })
+  })
+
+  it('settles a failed host half on the host for a package with a browser half, so a dying page cannot orphan it', async () => {
+    const { runner, gateway } = await setup()
+    const { pluginId, packageId } = define(runner, {
+      sessionId: AGENT_A.id, name: 'broken', purpose: 'p', host: 'throw new Error(\'host half exploded\')', client: CLIENT_CODE,
+    })
+    await runner.run(AGENT_A, pluginId, packageId, 'run')
+    const { requestId } = requestFor(gateway, pluginId)
+
+    // The approving page sees the host half fail and dies before it can answer.
+    await expect(runner.runHostHalf(AGENT_A, pluginId, packageId, 'run', requestId))
+      .resolves.toMatchObject({ ok: false, message: 'host half exploded' })
+
+    expect(gateway.events.at(-1)).toEqual(['cordis/request-run-resolved', { requestId, outcome: 'failed' }])
+    expect(runner.inventory()[0]?.latestRun).toMatchObject({
+      status: 'failed',
+      error: { phase: 'host-load', message: 'host half exploded' },
+    })
+    // The plugin is not wedged behind a request nobody can answer.
+    await expect(runner.run(AGENT_A, pluginId, packageId, 'run'))
+      .resolves.toMatchObject({ ok: true, status: 'starting' })
+  })
+
+  it('refuses a repeated approval once that activation failed, without evaluating the host half again', async () => {
+    const { runner, gateway } = await setup()
+    const { pluginId, packageId } = define(runner, {
+      sessionId: AGENT_A.id, name: 'broken', purpose: 'p', host: 'throw new Error(\'host half exploded\')', client: CLIENT_CODE,
+    })
+    await runner.run(AGENT_A, pluginId, packageId, 'run')
+    const { requestId } = requestFor(gateway, pluginId)
+    await expect(runner.runHostHalf(AGENT_A, pluginId, packageId, 'run', requestId))
+      .resolves.toMatchObject({ ok: false, message: 'host half exploded' })
+
+    // Replaying the approval must not re-run model code on the strength of the old
+    // decision: the failure settled the request, so the id authorizes nothing.
+    await expect(runner.runHostHalf(AGENT_A, pluginId, packageId, 'run', requestId))
+      .resolves.toEqual({ ok: false, message: `run request "${requestId}" does not authorize ${pluginId}/${packageId}` })
+    expect(runner.inventory()[0]?.latestRun).toMatchObject({ status: 'failed', error: { phase: 'host-load' } })
+  })
+
+  it('lets a reloaded page re-attach to an approved run still waiting for its browser half', async () => {
+    const { runner, gateway } = await setup()
+    const { pluginId, packageId } = define(runner, {
+      sessionId: AGENT_A.id, name: 'both', purpose: 'p', host: HOST_CODE, client: CLIENT_CODE,
+    })
+    await runner.run(AGENT_A, pluginId, packageId, 'run')
+    const { requestId } = requestFor(gateway, pluginId)
+    await expect(runner.runHostHalf(AGENT_A, pluginId, packageId, 'run', requestId))
+      .resolves.toMatchObject({ ok: true, startedHere: true })
+    expect(runner.inventory()[0]?.latestRun).toMatchObject({ status: 'client-pending', approvalRequestId: requestId })
+
+    // Reconcile re-offers the still-armed request; approving it again binds the
+    // live host half instead of evaluating it twice.
+    await expect(runner.runHostHalf(AGENT_A, pluginId, packageId, 'run', requestId))
+      .resolves.toMatchObject({ ok: true, startedHere: false })
   })
 
   it('returns awaiting approval, then records the page activation asynchronously', async () => {
@@ -273,8 +405,8 @@ describe('dynamic runner dispatch', () => {
       sessionId: AGENT_A.id, name: 'doubler', purpose: 'p', host: HOST_CODE,
     })
 
-    const first = await runner.runHostHalf(AGENT_A, pluginId, packageId, 'run', null, false)
-    const second = await runner.runHostHalf(AGENT_A, pluginId, packageId, 'run', null, false)
+    const first = await runner.runHostHalf(AGENT_A, pluginId, packageId, 'run', null)
+    const second = await runner.runHostHalf(AGENT_A, pluginId, packageId, 'run', null)
 
     expect(first).toEqual({
       ok: true, pluginId, packageId, pluginRunId: 'run-1', waitingFor: [], startedHere: true,
@@ -293,8 +425,8 @@ describe('dynamic runner dispatch', () => {
     })
 
     const [first, second] = await Promise.all([
-      runner.runHostHalf(AGENT_A, pluginId, packageId, 'run', null, false),
-      runner.runHostHalf(AGENT_A, pluginId, packageId, 'run', null, false),
+      runner.runHostHalf(AGENT_A, pluginId, packageId, 'run', null),
+      runner.runHostHalf(AGENT_A, pluginId, packageId, 'run', null),
     ])
 
     expect(first).toMatchObject({ ok: true, pluginRunId: 'run-1', startedHere: true })
@@ -308,7 +440,7 @@ describe('dynamic runner dispatch', () => {
     })
 
     expect(() => runner.getClientCode(AGENT_A, pluginId, 'run-0' as never)).toThrow('is not running')
-    const started = await runner.runHostHalf(AGENT_A, pluginId, packageId, 'run', null, false)
+    const started = await runner.runHostHalf(AGENT_A, pluginId, packageId, 'run', null)
     if (!started.ok) throw new Error(started.message)
     expect(runner.getClientCode(AGENT_A, pluginId, started.pluginRunId)).toEqual({
       code: CLIENT_CODE, name: 'ui', pluginId, packageId, pluginRunId: started.pluginRunId,
@@ -337,7 +469,7 @@ describe('dynamic runner dispatch', () => {
     await Promise.resolve()
     const asked = gateway.events.find(([name]) => name === 'cordis/request-run')?.[1]
     const requestId = (asked as { requestId: ApprovalRequestIdType }).requestId
-    const first = await runner.runHostHalf(AGENT_A, pluginId, packageId, 'run', requestId, false)
+    const first = await runner.runHostHalf(AGENT_A, pluginId, packageId, 'run', requestId)
     if (!first.ok) throw new Error(first.message)
     expect(runner.getClientCode(AGENT_A, pluginId, first.pluginRunId).pluginRunId).toBe(first.pluginRunId)
     // The user stops it while that page is still loading, cancelling the request.
@@ -349,7 +481,7 @@ describe('dynamic runner dispatch', () => {
       'cordis/request-run-resolved',
       { requestId, outcome: 'cancelled' },
     ])
-    await expect(runner.runHostHalf(AGENT_A, pluginId, packageId, 'run', null, false))
+    await expect(runner.runHostHalf(AGENT_A, pluginId, packageId, 'run', null))
       .resolves.toMatchObject({ ok: true, pluginRunId: 'run-2', startedHere: true })
   })
 
@@ -364,7 +496,7 @@ describe('dynamic runner dispatch', () => {
     await Promise.resolve()
     const asked = gateway.events.find(([name]) => name === 'cordis/request-run')?.[1]
     const requestId = (asked as { requestId: ApprovalRequestIdType }).requestId
-    const started = await runner.runHostHalf(AGENT_A, pluginId, packageId, 'run', requestId, false)
+    const started = await runner.runHostHalf(AGENT_A, pluginId, packageId, 'run', requestId)
     if (!started.ok) throw new Error(started.message)
     await runner.stop(AGENT_A, pluginId)
 
@@ -392,7 +524,7 @@ describe('dynamic runner dispatch', () => {
     expect(pending).toMatchObject({ ok: true, status: 'awaiting-approval' })
     const asked = gateway.events.find(([name]) => name === 'cordis/request-run')?.[1]
     const requestId = (asked as { requestId: ApprovalRequestIdType }).requestId
-    const started = await runner.runHostHalf(AGENT_A, pluginId, packageId, 'run', requestId, false)
+    const started = await runner.runHostHalf(AGENT_A, pluginId, packageId, 'run', requestId)
     if (!started.ok) throw new Error(started.message)
     await expect(runner.resolveRequestRun(requestId, { ok: true, pluginRunId: started.pluginRunId }))
       .resolves.toEqual({ accepted: true })
@@ -400,7 +532,8 @@ describe('dynamic runner dispatch', () => {
   })
 
   it('reports the sandbox failure and starts nothing when the host half throws', async () => {
-    const { runner, gateway } = await setup()
+    const harness = await setup()
+    const { runner, gateway } = harness
     const { pluginId, packageId } = define(runner, {
       sessionId: AGENT_A.id,
       name: 'broken',
@@ -408,10 +541,17 @@ describe('dynamic runner dispatch', () => {
       host: 'harness.handle(\'never\', async () => 1)\nthrow new Error(\'host half exploded\')',
     })
 
-    const receipt = await runner.run(AGENT_A, pluginId, packageId, 'run')
+    const receipt = await runApproved(harness, pluginId, packageId)
 
-    expect(receipt).toMatchObject({ ok: false, reason: 'host-half-failed' })
-    expect(gateway.events).toEqual([])
+    expect(receipt).toMatchObject({ ok: false, reason: 'host-half-failed', message: 'host half exploded' })
+    expect(gateway.events.map(([name]) => name)).toEqual(['cordis/request-run', 'cordis/request-run-resolved'])
+    expect(gateway.events.at(-1)?.[1]).toMatchObject({ outcome: 'failed' })
+    // One failure, one diagnostic: settling the request on the host keeps the phase
+    // the host half actually failed in.
+    expect(runner.inventory()[0]?.latestRun).toMatchObject({
+      status: 'failed',
+      error: { phase: 'host-load', message: 'host half exploded' },
+    })
     expect(running(runner, AGENT_A)).toEqual([{ id: pluginId, running: false }])
     await expect(runner.invoke(pluginId, 'run-1' as never, 'never', null))
       .resolves.toMatchObject({ code: 'plugin-not-running' })
@@ -444,17 +584,18 @@ describe('dynamic runner teardown', () => {
   })
 
   it('announces the stop of a host-only package too, so a global surface drops its row', async () => {
-    const { runner, gateway } = await setup()
+    const harness = await setup()
+    const { runner, gateway } = harness
     const { pluginId, packageId } = define(runner, {
       sessionId: AGENT_A.id, name: 'doubler', purpose: 'p', host: HOST_CODE,
     })
-    await runner.run(AGENT_A, pluginId, packageId, 'run')
+    await runApproved(harness, pluginId, packageId)
 
     await expect(runner.stop(AGENT_A, pluginId)).resolves.toEqual({ ok: true })
 
     // The retract mirrors the start announcement: a run-control surface tracks
     // "is it running", which is independent of whether a browser half existed.
-    expect(gateway.events).toEqual([
+    expect(gateway.events.filter(([name]) => name.startsWith('cordis/dynamic-'))).toEqual([
       ['cordis/dynamic-package', { pluginId, packageId, pluginRunId: 'run-1', name: 'doubler' }],
       ['cordis/dynamic-retract', { pluginId, packageId, pluginRunId: 'run-1' }],
     ])
@@ -470,18 +611,20 @@ describe('dynamic runner teardown', () => {
   })
 
   it('stops a running definition on undefine and forgets it', async () => {
-    const { ctx, runner, gateway } = await setup()
+    const harness = await setup()
+    const { ctx, runner, gateway } = harness
     const { pluginId, packageId } = define(runner, {
       sessionId: AGENT_A.id, name: 'doubler', purpose: 'p', host: HOST_CODE,
     })
-    await runner.run(AGENT_A, pluginId, packageId, 'run')
+    await runApproved(harness, pluginId, packageId)
 
     await expect(runner.undefine(AGENT_A, pluginId)).resolves.toEqual({ ok: true, wasRunning: true })
 
     expect(ctx.get('dynDoubler')).toBeUndefined()
     expect(running(runner, AGENT_A)).toEqual([])
-    expect(gateway.events.map(([name]) => name))
-      .toEqual(['cordis/dynamic-package', 'cordis/dynamic-retract'])
+    expect(gateway.events.map(([name]) => name)).toEqual([
+      'cordis/request-run', 'cordis/dynamic-package', 'cordis/request-run-resolved', 'cordis/dynamic-retract',
+    ])
     await expect(runner.run(AGENT_A, pluginId, packageId, 'run'))
       .resolves.toMatchObject({ ok: false, reason: 'plugin-missing' })
   })
@@ -495,11 +638,12 @@ describe('dynamic runner teardown', () => {
   })
 
   it('unwinds every host half when the runner itself is disposed', async () => {
-    const { ctx, runner } = await setup()
+    const harness = await setup()
+    const { ctx, runner } = harness
     const { pluginId, packageId } = define(runner, {
       sessionId: AGENT_A.id, name: 'doubler', purpose: 'p', host: HOST_CODE,
     })
-    await runner.run(AGENT_A, pluginId, packageId, 'run')
+    await runApproved(harness, pluginId, packageId)
     expect(ctx.get('dynDoubler')).toEqual({ ok: true })
 
     await ctx.fiber.dispose()
@@ -514,7 +658,7 @@ describe('render failure reports', () => {
     const { pluginId, packageId } = define(runner, {
       sessionId: AGENT_A.id, name: 'ui', purpose: 'renders', client: CLIENT_CODE,
     })
-    const started = await runner.runHostHalf(AGENT_A, pluginId, packageId, 'run', null, false)
+    const started = await runner.runHostHalf(AGENT_A, pluginId, packageId, 'run', null)
     if (!started.ok) throw new Error(started.message)
 
     await runner.reportRenderFailure(
@@ -537,7 +681,7 @@ describe('render failure reports', () => {
     const { pluginId, packageId } = define(runner, {
       sessionId: AGENT_A.id, name: 'ui', purpose: 'renders', client: CLIENT_CODE,
     })
-    const started = await runner.runHostHalf(AGENT_A, pluginId, packageId, 'run', null, false)
+    const started = await runner.runHostHalf(AGENT_A, pluginId, packageId, 'run', null)
     if (!started.ok) throw new Error(started.message)
 
     // The reporting path must never fail a render, so a report it cannot place
@@ -550,11 +694,12 @@ describe('render failure reports', () => {
   })
 
   it('clears the report when a fresh dispatch starts and when one stops', async () => {
-    const { runner } = await setup()
+    const harness = await setup()
+    const { runner } = harness
     const { pluginId, packageId } = define(runner, {
       sessionId: AGENT_A.id, name: 'ui', purpose: 'renders', host: 'return () => {}',
     })
-    const first = await runner.run(AGENT_A, pluginId, packageId, 'run')
+    const first = await runApproved(harness, pluginId, packageId)
     if (!first.ok) throw new Error(first.message)
     await runner.reportRenderFailure(
       AGENT_A, pluginId, first.pluginRunId,
@@ -572,7 +717,7 @@ describe('render failure reports', () => {
     )
     // A fresh dispatch clears it too: a failure from the previous run would
     // describe something that is no longer there.
-    await runner.run(AGENT_A, pluginId, packageId, 'run')
+    await runApproved(harness, pluginId, packageId)
     expect(runner.snapshot(AGENT_A)[0]?.activeRun?.renderFailure).toBeUndefined()
   })
 })

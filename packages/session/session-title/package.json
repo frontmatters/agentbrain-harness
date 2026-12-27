@@ -1,7 +1,7 @@
 {
   "name": "@agentbrain-harness/session-title",
   "description": "Log-backed session title service and provider registry for the agentBrain Harness",
-  "version": "0.1.0-rc.12",
+  "version": "0.1.2",
   "publishConfig": {
     "access": "public"
   },
@@ -42,24 +42,24 @@
   "license": "MIT",
   "peerDependencies": {
     "@agentbrain-harness/brand": "workspace:^",
+    "@agentbrain-harness/cordis": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",
     "@agentbrain-harness/llm": "workspace:^",
     "@agentbrain-harness/session": "workspace:^",
-    "@agentbrain-harness/session-projection": "workspace:^",
-    "@agentbrain-harness/cordis": "workspace:^"
+    "@agentbrain-harness/session-projection": "workspace:^"
   },
   "dependencies": {
     "@agentbrain-harness/schemastery": "workspace:^",
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@agentbrain-harness/brand": "workspace:^",
+    "@agentbrain-harness/cordis": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",
     "@agentbrain-harness/llm": "workspace:^",
     "@agentbrain-harness/session": "workspace:^",
     "@agentbrain-harness/session-persistence-jsonl": "workspace:^",
     "@agentbrain-harness/session-persistence-sqlite": "workspace:^",
-    "@agentbrain-harness/session-projection": "workspace:^",
-    "@agentbrain-harness/cordis": "workspace:^"
+    "@agentbrain-harness/session-projection": "workspace:^"
   }
 }

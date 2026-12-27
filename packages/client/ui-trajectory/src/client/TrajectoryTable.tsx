@@ -10,6 +10,7 @@ import {
   IconUserOutline16,
   JsonTree,
   MarkdownText,
+  RemoteImage,
   Tooltip,
 } from '@agentbrain-harness/client-ui-primitives'
 import { structuredPatch } from 'diff'
@@ -1103,22 +1104,38 @@ function PanelImage({
   block: TrajectorySourceBlock
   preview?: boolean
 }) {
-  if (block.imageSrc === undefined) return null
-  return (
+  const src = block.imageSrc
+  if (src === undefined) return null
+  const link = (image: ReactNode) => (
     <a
       className={preview ? `${css.panelImageLink} ${css.panelImageLinkPreview}` : css.panelImageLink}
-      href={block.imageSrc}
+      href={src}
       target="_blank"
       rel="noopener noreferrer"
       title="Open image"
     >
-      <img
-        className={css.panelImage}
-        src={block.imageSrc}
-        alt={block.imageAlt ?? ''}
-      />
+      {image}
     </a>
   )
+  // A remote image in a tool or MCP result is untrusted output: loading it
+  // would send its URL (and any data a prompt injection put in the query)
+  // out with no user action. It waits for a click unless the host is trusted
+  // (security audit 2026-12, finding ABH-05). Inline data: and blob: images
+  // hold their bytes already and render directly.
+  if (isRemoteImageSource(src)) {
+    return <RemoteImage src={src} alt={block.imageAlt ?? ''} className={css.panelImage} wrapImage={link} />
+  }
+  return link(<img className={css.panelImage} src={src} alt={block.imageAlt ?? ''} />)
+}
+
+/**
+ * Whether an image source may be fetched over the network. Fails closed:
+ * everything but an inline data: or blob: source counts as remote, because
+ * the URL parser strips leading whitespace and drops tabs and newlines, so a
+ * prefix test on the raw string misses sources the browser would fetch.
+ */
+function isRemoteImageSource(src: string): boolean {
+  return !src.startsWith('data:image/') && !src.startsWith('blob:')
 }
 
 function MessageImages({

@@ -149,9 +149,9 @@ export interface DynamicCordisRunAttempt {
   mode: CordisDynamicRunMode
   /** Current attempt state. */
   status: CordisRunStatus
-  /** Pending Client activation request; it represents approval only when `requiresApproval` is true. */
+  /** Pending activation request; it represents approval only when `requiresApproval` is true. */
   approvalRequestId?: ApprovalRequestId
-  /** Whether the pending Client activation requires a user decision. */
+  /** Whether the pending activation requires a user decision. */
   requiresApproval?: boolean
   /** Host-half state. */
   host: CordisHalfState
@@ -173,7 +173,7 @@ export interface DynamicCordisPackage {
   name: string
 }
 
-/** One pending model-driven Client activation forwarded to browser pages. */
+/** One pending model-driven activation forwarded to browser pages. */
 export interface DynamicCordisRunRequest {
   /** Correlation identity of the activation request. */
   requestId: ApprovalRequestId
@@ -191,6 +191,8 @@ export interface DynamicCordisRunRequest {
   purpose: string
   /** Whether a page must wait for an explicit user decision before activation. */
   requiresApproval: boolean
+  /** Whether the Package has a browser half; a host-only run ends at its host half. */
+  hasClientHalf: boolean
 }
 
 /** One settled model-driven Client activation request broadcast to all pages. */
@@ -360,13 +362,13 @@ export type DynamicCordisInvokeResult =
 declare module '@agentbrain-harness/cordis' {
   interface Events {
     /**
-     * A Client-bearing activation needs a browser page, and may require a user decision.
-     * @param request - correlation identity, owner, target version, mode, and approval requirement.
+     * A model-requested activation needs a browser page, host-only or not, and may require a user decision.
+     * @param request - correlation identity, owner, target version, mode, approval requirement, and shape.
      * @mode emit
      */
     'cordis/request-run'(request: DynamicCordisRunRequest): void
     /**
-     * A pending Client activation request left the answerable state.
+     * A pending activation request left the answerable state.
      * @param resolved - request identity and outcome.
      * @mode emit
      */

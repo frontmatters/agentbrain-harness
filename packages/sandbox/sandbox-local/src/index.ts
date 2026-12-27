@@ -62,11 +62,19 @@ export interface Config {
   runnerFailureSignatures?: string[]
   /** Positive timeout for each functional probe; zero would mean unbounded to Node. */
   probeTimeoutMs?: number
+  /**
+   * Let `workspace-write` run under Landlock. Off by default: Landlock is
+   * `partial` (it cannot express the secret-read and host-config-write deny
+   * lists), so a command could read the harness credentials and write the
+   * workspace's git hooks. Without it, Landlock serves `read-only` only and a
+   * `workspace-write` wrap fails closed, naming bubblewrap.
+   */
+  allowLandlockWorkspaceWrite?: boolean
 }
 
 /** Probe whether `bwrap` can create the profile; the provider caches the bounded result. */
 function defaultProbeBwrap(timeoutMs: number): boolean {
-  const probe = spawnSync('bwrap', ['--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc', '--die-with-parent', '--', 'true'], {
+  const probe = spawnSync('bwrap', [...bwrapProfileArgs({ mode: 'read-only', workspaceRoot: '/' }), '--', 'true'], {
     timeout: timeoutMs,
     stdio: 'ignore',
   })
@@ -168,18 +176,21 @@ const PLATFORM_CHAINS: Record<string, readonly SelectedRunner['runner'][]> = {
 /**
  * Enforcement completeness a rung claims when selected WITHOUT a probe (a
  * chain of one). `bwrap` and Seatbelt govern every promised file effect by
- * construction, so the claim is a profile fact; `landlock` is listed for the
- * table's totality but is unreachable unprobed today (the Linux chain has
- * two rungs, so it is only ever selected through its probe, whose report is
- * what distinguishes full from per-ABI-partial — and the launcher additionally
- * self-reports partial enforcement on stderr at every confined run).
+ * construction — including the shared secret-read and host-config-write deny
+ * lists — so the claim is a profile fact. `landlock` is always `partial`: an
+ * allow-list cannot carve the deny lists out of its readable `/` and
+ * writable workspace grants (see `landlockProfileArgs`), so a confined
+ * command under Landlock can still read the harness credentials and write
+ * the workspace's git hooks.
  */
 const STATIC_ENFORCEMENT: Record<SelectedRunner['runner'], SandboxEnforcement> = {
   bwrap: 'full',
-  landlock: 'full',
+  landlock: 'partial',
   seatbelt: 'full',
   // WRITE_RESTRICTED needs Everyone in both restricting lists for process
-  // initialization. An external object that grants Everyone write access
+  // initialization. A write-restricted token also only filters WRITES, so the
+  // shared secret-read deny list cannot be expressed for the confined child
+  // alone (any deny ACE would match the host process too). An external object that grants Everyone write access
   // therefore remains writable, and NTFS hard links can alias a granted
   // workspace file to a path outside it. The backend enforces the remaining
   // ACL-addressable surface but must not advertise the absolute promise.
@@ -253,6 +264,7 @@ export class LocalSandboxProvider extends SandboxProvider {
     runnerCommand: z.array(z.string()).default([]),
     runnerFailureSignatures: z.array(z.string()).default([]),
     probeTimeoutMs: z.natural().default(5_000),
+    allowLandlockWorkspaceWrite: z.boolean().default(false),
   })
 
   /** Test hook (mirrors the bash executors' `internals`). */
@@ -261,6 +273,7 @@ export class LocalSandboxProvider extends SandboxProvider {
   private readonly runnerCommand: string[] | undefined
   private readonly configuredRunnerFailureSignatures: string[]
   private readonly probeTimeoutMs: number
+  private readonly allowLandlockWorkspaceWrite: boolean
   /** Cached chain verdict; undefined until the first confined wrap needs it. */
   private selectedRunner: SelectedRunner | 'unavailable' | undefined
   /**
@@ -292,6 +305,7 @@ export class LocalSandboxProvider extends SandboxProvider {
     this.runnerCommand = runner.length > 0 ? runner : undefined
     this.configuredRunnerFailureSignatures = runnerFailureSignatures
     this.probeTimeoutMs = config.probeTimeoutMs as number
+    this.allowLandlockWorkspaceWrite = config.allowLandlockWorkspaceWrite as boolean
     assertPositiveFinite('probeTimeoutMs', this.probeTimeoutMs)
     // The temp grants are revoked with the provider: a clean server
     // shutdown leaves no temp ACEs behind (workspace ACEs stand by design —
@@ -323,6 +337,11 @@ export class LocalSandboxProvider extends SandboxProvider {
       }
     }
     const selected = this.selectRunner(policy.mode)
+    if (selected.runner === 'landlock' && policy.mode === 'workspace-write' && !this.allowLandlockWorkspaceWrite) {
+      throw new SandboxUnavailableError(policy.mode, 'Landlock is partial: it cannot keep the harness credentials or the '
+        + 'workspace git hooks out of a writable workspace. Install bubblewrap (apt install bubblewrap), or accept that '
+        + 'with allowLandlockWorkspaceWrite: true in the sandbox-local config.')
+    }
     const runnerArgv = this.runnerArgv(selected.runner, policy)
     return {
       argv: [...runnerArgv, '--', ...argv],
@@ -513,9 +532,10 @@ export class LocalSandboxProvider extends SandboxProvider {
   private probeRunner(runner: SelectedRunner['runner']): SandboxEnforcement | 'unusable' {
     // bwrap's mount profile and Seatbelt's deny-file-write* profile govern
     // every promised file effect by construction, so their passing probes
-    // are always full enforcement; the Landlock launcher's probe report
-    // distinguishes full from per-ABI-partial, while windows-acl is always
-    // partial for its documented Everyone and hard-link boundaries.
+    // are always full enforcement; Landlock is partial even on a full-ABI
+    // kernel because it cannot express the secret-read and host-config-write
+    // deny lists, while windows-acl is always partial for its documented
+    // Everyone and hard-link boundaries (and the same deny-list gap).
     switch (runner) {
       case 'bwrap': {
         const probe = this.internals.probeBwrap ?? (() => defaultProbeBwrap(this.probeTimeoutMs))
@@ -523,7 +543,8 @@ export class LocalSandboxProvider extends SandboxProvider {
       }
       case 'landlock': {
         const probe = this.internals.probeLandlock ?? (launcher => defaultProbeLandlock(launcher, { timeoutMs: this.probeTimeoutMs }))
-        return probe(this.landlockLauncher())
+        // A usable launcher is still partial: Landlock cannot express the deny lists.
+        return probe(this.landlockLauncher()) === 'unusable' ? 'unusable' : STATIC_ENFORCEMENT.landlock
       }
       case 'seatbelt': {
         const probe = this.internals.probeSeatbelt ?? (exec => defaultProbeSeatbelt(exec, this.probeTimeoutMs))

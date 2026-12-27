@@ -1,18 +1,18 @@
 # @agentbrain-harness/sdk-client
 
-The TypeScript client SDK for driving a agentBrain Harness runtime as a subprocess over stdio JSON-RPC — the design twin of the [Python SDK](../../../python/README.md) (`agentbrain-harness`), sharing the same runtime peer, protocol, and layering: `DeepSeekHarness` is the high-level owned-run API, `HarnessClient` the lower-level protocol client. The package root enumerates the consumer interface: the two client layers, caller-facing types, and `JsonRpcResponseError`; source modules, normalization helpers, and subscription-delivery machinery are not consumer imports. A pure library: it registers nothing on a Cordis context; the runtime process it spawns is a complete harness whose composition its own `cordis.yml` decides.
+The TypeScript client SDK for driving a agentBrain Harness runtime as a subprocess over stdio JSON-RPC — the design twin of the [Python SDK](../../../python/README.md) (`agentbrain-harness`), sharing the same runtime peer, protocol, and layering: `AgentBrainHarness` is the high-level owned-run API, `HarnessClient` the lower-level protocol client. The package root enumerates the consumer interface: the two client layers, caller-facing types, and `JsonRpcResponseError`; source modules, normalization helpers, and subscription-delivery machinery are not consumer imports. A pure library: it registers nothing on a Cordis context; the runtime process it spawns is a complete harness whose composition its own `cordis.yml` decides.
 
 Unlike the Python SDK, the launch spec is fully explicit (`command`/`args`): this package is for repo-adjacent TypeScript consumers — including the [`abh-subagent-abh-sdk`](../../subagent/subagent-abh-sdk/README.md) backend and automation — that know which runtime they are launching. Bundled-runtime resolution (finding a packaged executable) remains the Python distribution's concern.
 
-## DeepSeekHarness
+## AgentBrainHarness
 
 ```ts
-import { DeepSeekHarness } from '@agentbrain-harness/sdk-client'
+import { AgentBrainHarness } from '@agentbrain-harness/sdk-client'
 
-await using harness = new DeepSeekHarness({
+await using harness = new AgentBrainHarness({
   launch: { command: 'node', args: ['lib/bin.js', 'cordis.yml'] },
-  provider: 'deepseek-official',
-  model: 'deepseek-v4-flash',
+  provider: 'default', // the default: provider-neutral OpenAI-compatible route
+  model: 'gpt-5', // the default: $ABH_LLM_MODEL, else gpt-5
   maxTokens: 49_152,
 })
 const result = await harness.run('say hi')
@@ -29,7 +29,7 @@ The protocol client under the owned-run API: explicit `start()`/`initialize()`/`
 
 `close()` requests protocol `shutdown` (bounded by `shutdownTimeoutMs`, default 1000 ms), then walks a stdin-EOF → SIGTERM → SIGKILL ladder (`disposeEofGraceMs` default 6000, `disposeGraceMs` default 3000) until the process has actually exited. The ladder is private to this client: it runs outside any harness context, so it cannot ride the [`abh-subprocess`](../../subprocess/README.md) service — the seam's documented exception for SDK-managed transports. It is idempotent, and a closed client refuses reuse.
 
-`HarnessClientOptions.env` replaces the child environment entirely when given (`undefined` inherits the parent's); callers own credential policy — `scrubbedParentEnv` from `abh-subprocess` is the shared scrub base for isolation-minded launches.
+`HarnessClientOptions.env` replaces the child environment entirely when given (`undefined` inherits the parent's); callers own credential policy — `scrubbedParentEnv` from `abh-subprocess` is the shared scrub base for isolation-minded launches. The default deliberately passes the full environment, unlike the harness's own spawners: the child is the agent runtime, which needs the provider keys and endpoints that scrub removes.
 
 ## Model Experience
 

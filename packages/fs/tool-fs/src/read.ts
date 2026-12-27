@@ -10,7 +10,7 @@ import type { GenericCallView, ReadResultView, ToolResult } from '@agentbrain-ha
 import type {} from '@agentbrain-harness/fs'
 import type {} from '@agentbrain-harness/system-prompt'
 import { buildWindow, formatReadOutput, langFromPath, readMetaFromMeta } from './read-render.ts'
-import { resolveRegularReadTarget } from './read-target.ts'
+import { resolveRegularReadTarget, sessionReadPolicy } from './read-target.ts'
 
 /** Default and maximum number of lines returned by one `read` call (the `readLimit` config). */
 export const READ_LIMIT = 2000
@@ -142,8 +142,8 @@ export function applyReadTool(ctx: Context, caps: ReadToolCaps): void {
       // Stream when the file is large OR size is unknown, so a size-less backend
       // never buffers an arbitrarily large file.
       const chunks = info.size === undefined || info.size >= caps.streamMinSize
-        ? await ctx.fs.streamText(target, exec.signal)
-        : [await ctx.fs.readText(target, exec.signal)]
+        ? await ctx.fs.streamText(target, exec.signal, sessionReadPolicy(ctx, exec))
+        : [await ctx.fs.readText(target, exec.signal, sessionReadPolicy(ctx, exec))]
       const window = await buildWindow(
         chunks,
         { offset: input.offset, limit: input.limit, maxLineLength: caps.maxLineLength, maxBytes: caps.maxBytes },

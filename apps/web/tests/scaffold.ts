@@ -23,6 +23,7 @@
 // (the plugin-row path discards the ReplayHandle; the direct install keeps
 // assertConsumed for the teardown fixture-consumption check).
 import { existsSync, readFileSync } from 'node:fs'
+import { request as httpRequest } from 'node:http'
 import { mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -81,6 +82,25 @@ export const WELCOME_NOTICE_COPY = {
     continueLabel: 'Get started',
   },
 } as const
+
+// Mirrored from packages/client/ui-conversation/src/client/locales.ts (en,
+// `hero.headline` .. `hero.headline.5`). The empty-state hero picks one of
+// these per Session, seeded by the Session id, so a scenario cannot know
+// which one it will see: it matches any of them, and aria goldens carry the
+// {{hero-headline}} token instead. Drift makes the hero locator miss — a loud
+// failure, never a silent pass.
+// import { en } from '@agentbrain-harness/client-ui-conversation' (locales.ts)
+const HERO_HEADLINES = [
+  'Your agent knows where you left off.',
+  'Stop repeating yourself. Keep building.',
+  'Your context travels with you.',
+  'Every session starts with a head start.',
+  'An agent that builds on your work.',
+] as const
+
+/** Matches exactly one English hero headline (for `page.getByText`). */
+const HERO_HEADLINE_ALTERNATION = HERO_HEADLINES.map(text => text.replaceAll('.', String.raw`\.`)).join('|')
+export const HERO_HEADLINE = new RegExp(`^(?:${HERO_HEADLINE_ALTERNATION})$`)
 
 /** Snapshot mode for the lane, from $ABH_SNAPSHOT (same vocabulary as the other snapshot suites). */
 export type WebSnapshotMode = 'replay' | 'record' | 'refresh'
@@ -176,6 +196,8 @@ export interface WebScaffold {
   mode: WebSnapshotMode
   /** Browser-facing origin for the bound test server. */
   baseUrl: string
+  /** Process-token URL that establishes this scaffold's browser session. */
+  authenticatedUrl: string
   /** Settled root context (the in-process readiness barrier; headless event subscription is its sanctioned use). */
   ctx: Context
   /** Temp project directory sessions run in (shell/fs tool cwd). */
@@ -184,6 +206,8 @@ export interface WebScaffold {
   persistenceRoot: string
   /** Isolated harness home the settings/credentials rows write ($ABH_HOME double). */
   harnessHome: string
+  /** Send a browser-equivalent Host request with this scaffold's authenticated cookie. */
+  hostFetch(path: string, init?: RequestInit): Promise<Response>
   /** Await a settled turn end: in-process turn/end, then the agent's idle flip (which follows the persistence flush). */
   whenTurnSettled(timeoutMs?: number): Promise<SessionId>
   /**
@@ -309,6 +333,51 @@ async function cleanupScaffoldWorld(ctx: Context, workspaceCwd: string, persiste
 }
 
 /**
+ * One HTTP request to the bound loopback socket that presents the
+ * browser-facing authority as `Host`. Node's fetch neither lets a caller set
+ * `Host` nor resolves `*.localhost` on every platform, while the session
+ * cookie is bound to the authority the browser uses.
+ * @param port - bound loopback port.
+ * @param authority - browser-facing `host:port`.
+ * @param path - request path and query.
+ * @param init - method, headers, and string body.
+ * @returns the complete response.
+ */
+function loopbackRequest(port: number, authority: string, path: string, init: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(init.headers)
+  headers.set('host', authority)
+  const body = typeof init.body === 'string' ? init.body : undefined
+  if (init.body !== undefined && init.body !== null && body === undefined) {
+    throw new TypeError('web e2e scaffold: hostFetch accepts only string bodies')
+  }
+  if (body !== undefined) headers.set('content-length', String(Buffer.byteLength(body)))
+  return new Promise((resolve, reject) => {
+    const req = httpRequest({
+      hostname: '127.0.0.1',
+      port,
+      path,
+      method: init.method ?? 'GET',
+      headers: Object.fromEntries(headers.entries()),
+    }, (res) => {
+      const chunks: Buffer[] = []
+      res.on('data', (chunk: Buffer) => { chunks.push(chunk) })
+      res.on('end', () => {
+        const responseHeaders = new Headers()
+        for (const [name, value] of Object.entries(res.headers)) {
+          if (Array.isArray(value)) for (const item of value) responseHeaders.append(name, item)
+          else if (value !== undefined) responseHeaders.set(name, value)
+        }
+        const status = res.statusCode ?? 0
+        const nullBody = status === 204 || status === 304 || (status >= 300 && status < 400)
+        resolve(new Response(nullBody ? null : Buffer.concat(chunks), { status, headers: responseHeaders }))
+      })
+    })
+    req.once('error', reject)
+    req.end(body)
+  })
+}
+
+/**
  * Boot the real web composition under the current snapshot mode.
  * @param options - replay fixture selection and pacing.
  * @returns the running scaffold.
@@ -356,10 +425,16 @@ export async function launchWebScaffold(options: LaunchOptions = {}): Promise<We
   // the resolved harness home so a scaffold sharing another's home — the
   // cross-port persistence scenario — pins the same roots the settings and
   // credentials rows were configured with.
+  // AGENTBRAIN_DIR the same way, as the ACP snapshot harness does: the
+  // AgentBrain skill roots and the agentbrain-context injection otherwise read
+  // the developer's real AgentBrain checkout (its rules, preferences and
+  // startup context become model-visible input, and goldens grow rows CI can
+  // never render).
   const skillRootEnvironment = {
     ABH_HOME: harnessHome,
     ABH_AGENTS_HOME: join(workspaceCwd, '.agents-home'),
     ABH_BUNDLED_SKILL_DIR: join(workspaceCwd, '.bundled-skills'),
+    AGENTBRAIN_DIR: join(workspaceCwd, '.agentbrain'),
   }
   const originalSkillRootEnvironment = Object.fromEntries(
     Object.keys(skillRootEnvironment).map(key => [key, process.env[key]]),
@@ -529,6 +604,9 @@ export async function launchWebScaffold(options: LaunchOptions = {}): Promise<We
   const originalCwd = process.cwd()
   const ctx = new Context()
   let port = 0
+  let baseUrl = ''
+  let authenticatedUrl = ''
+  let cookieHeader = ''
   let replayHandle: ReplayHandle | undefined
   try {
     process.chdir(workspaceCwd)
@@ -630,6 +708,18 @@ export async function launchWebScaffold(options: LaunchOptions = {}): Promise<We
         new RouteOnlyAdapter(replayProviders(options.replayContextWindow)),
       ), 'web e2e scaffold: route-only adapter')
     }
+    baseUrl = `http://${browserHost}:${String(port)}`
+    authenticatedUrl = ctx.connection.authenticatedUrl(baseUrl)
+    const launch = new URL(authenticatedUrl)
+    const login = await loopbackRequest(port, launch.host, `${launch.pathname}${launch.search}`)
+    const setCookie = login.headers.get('set-cookie')
+    if (login.status !== 303 || login.headers.get('location') !== '/' || setCookie === null) {
+      throw new Error('web e2e scaffold: browser token exchange did not return its session cookie')
+    }
+    cookieHeader = setCookie.split(';', 1)[0] ?? ''
+    if (cookieHeader.length === 0) {
+      throw new Error('web e2e scaffold: browser token exchange returned an empty session cookie')
+    }
   } catch (error) {
     if (process.cwd() !== originalCwd) process.chdir(originalCwd)
     const cleanupFailures = await cleanupScaffoldWorld(ctx, workspaceCwd, persistenceRoot)
@@ -646,10 +736,16 @@ export async function launchWebScaffold(options: LaunchOptions = {}): Promise<We
   return {
     harnessHome,
     mode,
-    baseUrl: `http://${browserHost}:${port}`,
+    baseUrl,
+    authenticatedUrl,
     ctx,
     workspaceCwd,
     persistenceRoot,
+    hostFetch(path: string, init: RequestInit = {}): Promise<Response> {
+      const headers = new Headers(init.headers)
+      headers.set('cookie', cookieHeader)
+      return loopbackRequest(port, new URL(baseUrl).host, path, { ...init, headers })
+    },
     // Barrier stack: the in-process turn/end identifies the session, its
     // explicit flush makes the transcript durable, and the caller's browser
     // settled-poll comes last because host completion strictly precedes render.
@@ -843,9 +939,9 @@ async function persistSeedSession(
 }
 
 /**
- * Normalize an aria snapshot: uuid, cwd, workspace-basename, duration,
- * decode-throughput, and path-sensitive compaction estimates collapse to
- * stable tokens.
+ * Normalize an aria snapshot: the per-Session hero headline, uuid, cwd,
+ * workspace-basename, duration, decode-throughput, and path-sensitive
+ * compaction estimates collapse to stable tokens.
  *
  * Throughput needs a token for the same reason durations do, and no fixture
  * can supply one: the figure divides a replayed step's output tokens by the
@@ -857,7 +953,12 @@ function normalizeAria(snapshot: string, workspaceCwd: string): string {
   // The session heading renders the workspace's basename, not the full
   // path, so both spellings must collapse to the token.
   const base = workspaceCwd.split('/').pop()!
-  return snapshot
+  // The hero headline is chosen per Session id (see HERO_HEADLINES).
+  const withHeadline = HERO_HEADLINES.reduce(
+    (text, headline) => text.split(headline).join('{{hero-headline}}'),
+    snapshot,
+  )
+  return withHeadline
     .split(workspaceCwd).join('{{cwd}}')
     .split(base).join('{{workspace}}')
     .replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '{{uuid}}')

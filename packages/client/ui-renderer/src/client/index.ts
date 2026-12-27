@@ -53,6 +53,8 @@ function BootHandoff(props: { app: () => ReactNode; boot: BootSnapshot }): React
   return createElement('div', {
     className: props.boot.className,
     'data-abh-boot': '',
+    // Not XSS (Semgrep false positive): re-inserts the served boot node's own markup for hydration
+    // nosemgrep: typescript.react.security.audit.react-dangerouslysetinnerhtml.react-dangerouslysetinnerhtml
     dangerouslySetInnerHTML: { __html: props.boot.html },
   })
 }

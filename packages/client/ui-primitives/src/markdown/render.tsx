@@ -6,7 +6,8 @@
  *
  * Untrusted-output policy (unchanged from the replaced pipeline): link and
  * image destinations pass a protocol allowlist, images additionally require
- * absolute HTTP(S), raw HTML renders as literal text (no HTML enters the
+ * absolute HTTP(S) and load only on a click or from a trusted host (see
+ * RemoteImage.tsx), raw HTML renders as literal text (no HTML enters the
  * DOM), and KaTeX runs without trusted commands. Fragment-anchor URLs fail
  * the allowlist, so footnote references and back-references render as plain
  * text rather than in-page links.
@@ -23,6 +24,7 @@ import type {} from 'mdast-util-math'
 import { normalizeUri } from 'micromark-util-sanitize-uri'
 import { CodeBlock } from './CodeBlock.tsx'
 import { renderTexToReact } from './katex.tsx'
+import { RemoteImage } from './RemoteImage.tsx'
 import type { PositionedBlock } from './incremental.ts'
 import css from './MarkdownText.module.css'
 
@@ -473,17 +475,9 @@ function renderImage(url: string, alt: string, key: Key): ReactNode {
   if (imageSrc === undefined) {
     return <span key={key} className={css.imageAlt}>{alt}</span>
   }
-  return (
-    <img
-      key={key}
-      className={css.image}
-      src={imageSrc}
-      alt={alt}
-      loading="lazy"
-      decoding="async"
-      referrerPolicy="no-referrer"
-    />
-  )
+  // The trust decision lives in RemoteImage (context-driven), so a frozen
+  // streaming element never bakes it in.
+  return <RemoteImage key={key} src={imageSrc} alt={alt} />
 }
 
 /** The bracketed source text a reference reverts to when its definition is missing. */

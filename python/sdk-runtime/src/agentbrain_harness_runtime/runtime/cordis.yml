@@ -13,12 +13,12 @@
     workspaceContext:
       maxBytes: 65536
 
-# Stock DeepSeek adapters. The adapter resolves DEEPSEEK_API_KEY through the
-# credential seam and, with no provider mounted here, from the launching
-# environment; DEEPSEEK_BASE_URL follows the same environment ladder. Neither
-# is inlined, so this file names no secret and no route.
-- id: llm-deepseek
-  name: '@agentbrain-harness/llm-deepseek'
+# No model adapter is mounted here, so no vendor is preselected. The SDK
+# server mounts one for the route the client's initialize names: the
+# provider-neutral `default` route (llm-pi-ai; ABH_LLM_BASE_URL,
+# ABH_LLM_API_KEY, the requested model) or `deepseek-official` (llm-deepseek;
+# DEEPSEEK_API_KEY, DEEPSEEK_BASE_URL). Both read their credential from the
+# launching environment, so this file names no secret and no route.
 
 # JSONL persistence; $ABH_SESSION_ROOT wins over ./.sessions in the process cwd.
 - id: sessions

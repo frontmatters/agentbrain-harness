@@ -1,0 +1,2 @@
+# Accepted Trivy findings, read by .github/workflows/security.yml. Each block
+# says why; remove an entry when its reason stops being true.

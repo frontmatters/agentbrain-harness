@@ -61,7 +61,6 @@ export interface CordisRunHostSeam {
     packageId: CordisDynamicPackageId,
     mode: CordisDynamicRunMode,
     requestId: ApprovalRequestId | null,
-    approveFutureVersions: boolean,
   ): Promise<DynamicCordisHostHalfResult>
   /** Fetch Client source for one exact active run. */
   getClientCode(
@@ -69,7 +68,7 @@ export interface CordisRunHostSeam {
     pluginId: CordisDynamicPluginId,
     pluginRunId: CordisDynamicPluginRunId,
   ): Promise<DynamicCordisClientSource>
-  /** Settle a model-driven approval. */
+  /** Settle a model-driven request. */
   resolveRequestRun(
     requestId: ApprovalRequestId,
     resolution: DynamicCordisRunResolution,
@@ -100,6 +99,8 @@ export interface CordisRunRequest {
   name: string
   purpose: string
   requiresApproval: boolean
+  /** Host-only Packages answer after the host half, with nothing to fetch or load here. */
+  hasClientHalf: boolean
 }
 
 /** Direct panel activation request. */
@@ -114,7 +115,6 @@ export interface CordisUserRunRequest {
 
 interface RunPlan extends CordisUserRunRequest {
   requestId?: ApprovalRequestId
-  approveFutureVersions?: boolean
 }
 
 /** Drives Host → Client activation and publishes Plugin-keyed activity. */
@@ -143,7 +143,7 @@ export class CordisRunOrchestrator {
   }
 
   /**
-   * Register a Client activation request, starting it immediately when the Plugin is already authorized.
+   * Register an activation request, starting it immediately when the Package is already authorized.
    * @param request - forwarded approval and activation metadata.
    */
   open(request: CordisRunRequest): void {
@@ -155,7 +155,7 @@ export class CordisRunOrchestrator {
         packageId: request.packageId,
         mode: request.mode,
         requestId: request.requestId,
-        hasClientHalf: true,
+        hasClientHalf: request.hasClientHalf,
       }).catch((error: unknown) => {
         console.error(`[cordis-client-runner] automatic activation ${request.requestId} failed:`, error)
       })
@@ -176,7 +176,7 @@ export class CordisRunOrchestrator {
   }
 
   /**
-   * Rebuild pending approvals and automatic Client activations from an authoritative Host inventory read.
+   * Rebuild pending approvals and automatic activations from an authoritative Host inventory read.
    * @param rows - complete process-wide Plugin inventory.
    */
   reconcileApprovals(rows: readonly DynamicCordisInventoryRow[]): void {
@@ -198,6 +198,7 @@ export class CordisRunOrchestrator {
         name: pkg.name,
         purpose: pkg.purpose,
         requiresApproval: attempt.requiresApproval ?? attempt.status === 'awaiting-approval',
+        hasClientHalf: pkg.hasClientHalf,
       })
     }
 
@@ -257,11 +258,11 @@ export class CordisRunOrchestrator {
   }
 
   /**
-   * Approve and execute one still-open model request.
+   * Approve and execute one still-open model request. The approval covers this
+   * one Package only; the host asks again for every new Package.
    * @param requestId - approval request to execute.
-   * @param approveFutureVersions - whether this approval covers later Packages for the same Plugin.
    */
-  approve(requestId: ApprovalRequestId, approveFutureVersions: boolean): Promise<void> {
+  approve(requestId: ApprovalRequestId): Promise<void> {
     const request = this.requests.get(requestId)
     if (request === undefined || !request.requiresApproval) return Promise.resolve()
     return this.orchestrate({
@@ -270,8 +271,7 @@ export class CordisRunOrchestrator {
       packageId: request.packageId,
       mode: request.mode,
       requestId,
-      approveFutureVersions,
-      hasClientHalf: true,
+      hasClientHalf: request.hasClientHalf,
     })
   }
 
@@ -333,12 +333,13 @@ export class CordisRunOrchestrator {
   private async drive(plan: RunPlan): Promise<void> {
     const started = await this.startHost(plan)
     if (!started.ok) {
+      // Nothing to answer: the host settles a request whose host half failed, and a
+      // call that never reached the host leaves the request open for another approval.
       this.fail(plan, 'host-half-failed', started)
-      if (plan.requestId !== undefined) {
-        await this.answer(plan.requestId, { ...started, reason: 'host-half-failed' })
-      }
       return
     }
+    // The host half was the whole run, and the host settles a host-only request
+    // itself, so a page that reloads here cannot leave it unanswered.
     if (!plan.hasClientHalf) return
 
     let source: DynamicCordisClientSource
@@ -389,7 +390,6 @@ export class CordisRunOrchestrator {
         plan.packageId,
         plan.mode,
         plan.requestId ?? null,
-        plan.approveFutureVersions ?? false,
       )
     } catch (error) {
       return { ok: false, ...errorDetails(error) }
@@ -455,4 +455,5 @@ function sameRequest(left: CordisRunRequest | undefined, right: CordisRunRequest
     && left.name === right.name
     && left.purpose === right.purpose
     && left.requiresApproval === right.requiresApproval
+    && left.hasClientHalf === right.hasClientHalf
 }

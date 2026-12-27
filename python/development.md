@@ -37,9 +37,9 @@ Two scenarios compare committed expected output under `scripts/snapshots/python-
 An interactive smoke test needs `DEEPSEEK_API_KEY` in the environment or repository-root `.env`:
 
 ```python
-from agentbrain_harness import DeepSeekHarness
+from agentbrain_harness import AgentBrainHarness
 
-with DeepSeekHarness() as harness:
+with AgentBrainHarness() as harness:
     print(harness.run("say hi").final_response)
 ```
 

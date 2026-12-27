@@ -4,7 +4,10 @@ import { CallId } from '@agentbrain-harness/llm'
 import SystemPrompt from '@agentbrain-harness/system-prompt'
 import ToolRegistry from '@agentbrain-harness/tools'
 import type { ToolDefinition, ToolExecutionResult } from '@agentbrain-harness/tools'
-import type { CordisDynamicPluginId } from '../src/types.ts'
+import type {
+  CordisDynamicPackageId, CordisDynamicPluginId, CordisDynamicRunMode,
+  DynamicCordisRunRequest, DynamicCordisRunResponse,
+} from '../src/types.ts'
 import type { Agent } from '@agentbrain-harness/agent'
 import type { SessionId } from '@agentbrain-harness/session/types'
 import DynamicCordisRunnerService from '../src/index.ts'
@@ -64,19 +67,17 @@ export async function setup(config?: Config): Promise<Harness> {
     // verbs, so the round trip under test is the real one.
     if (gateway.answer === undefined) return
     const answer = gateway.answer
-    const { requestId, pluginId, packageId, mode } = request
+    const { requestId, pluginId, packageId, mode, hasClientHalf } = request
     gateway.answering = Promise.resolve().then(async (): Promise<void> => {
       if (answer === 'reject') {
         await runner.resolveRequestRun(requestId, { ok: false, reason: 'rejected', message: 'not now' })
         return
       }
-      const half = await runner.runHostHalf(AGENT_A, pluginId, packageId, mode, requestId, false)
-      if (!half.ok) {
-        await runner.resolveRequestRun(requestId, {
-          ok: false, reason: 'host-half-failed', message: half.message,
-        })
-        return
-      }
+      const half = await runner.runHostHalf(AGENT_A, pluginId, packageId, mode, requestId)
+      // A failed host half settled the request on the host; nothing to answer.
+      if (!half.ok) return
+      // A host-only Package has nothing to load here, and the host settled the request.
+      if (!hasClientHalf) return
       if (typeof answer === 'object') {
         await runner.resolveRequestRun(requestId, {
           ok: false,
@@ -117,6 +118,67 @@ export function running(runner: DynamicCordisRunnerService, agent: Agent): { id:
     .map(row => ({ id: String(row.pluginId), running: row.activeRun !== undefined }))
 }
 
+/**
+ * The latest run request the runner broadcast for one Plugin.
+ * @param gateway - the recording gateway.
+ * @param pluginId - the Plugin whose request to find.
+ * @returns the forwarded request payload.
+ * @throws when the runner broadcast no request for that Plugin.
+ */
+export function requestFor(gateway: Gateway, pluginId: CordisDynamicPluginId): DynamicCordisRunRequest {
+  const found = gateway.events
+    .filter(([name]) => name === 'cordis/request-run')
+    .map(([, payload]) => payload as DynamicCordisRunRequest)
+    .findLast(request => request.pluginId === pluginId)
+  if (found === undefined) throw new Error(`no run request was broadcast for ${pluginId}`)
+  return found
+}
+
+/**
+ * Run one Package the way a model does and approve the request the way a person
+ * at the panel does: host half first, then the page's answer. A host-only
+ * Package has no browser half, so the host settles its request itself.
+ * @param harness - the live tree.
+ * @param pluginId - the Plugin to run.
+ * @param packageId - the Package to activate.
+ * @param mode - run or update.
+ * @returns the settled outcome: the running activation or the host-half refusal.
+ */
+export async function runApproved(
+  harness: Harness,
+  pluginId: CordisDynamicPluginId,
+  packageId: CordisDynamicPackageId,
+  mode: CordisDynamicRunMode = 'run',
+): Promise<DynamicCordisRunResponse> {
+  const receipt = await harness.runner.run(AGENT_A, pluginId, packageId, mode)
+  if (!receipt.ok) return receipt
+  const { requestId, hasClientHalf } = requestFor(harness.gateway, pluginId)
+  const half = await harness.runner.runHostHalf(AGENT_A, pluginId, packageId, mode, requestId)
+  // A failed host half settled the request on the host; nothing to answer.
+  if (!half.ok) {
+    return {
+      ok: false,
+      reason: 'host-half-failed',
+      message: half.message,
+      ...half.stack === undefined ? {} : { stack: half.stack },
+    }
+  }
+  if (hasClientHalf) {
+    harness.runner.getClientCode(AGENT_A, pluginId, half.pluginRunId)
+    await harness.runner.resolveRequestRun(requestId, { ok: true, pluginRunId: half.pluginRunId })
+  }
+  return {
+    ok: true,
+    status: 'running',
+    pluginId,
+    packageId,
+    pluginRunId: half.pluginRunId,
+    waitingFor: half.waitingFor,
+    currentPackageId: packageId,
+    mode,
+  }
+}
+
 let definitionCounter = 0
 
 /**
@@ -136,7 +198,7 @@ export async function mount(harness: Harness, code: string): Promise<CordisDynam
     purpose: 'spec fixture',
     code: { host: code },
   })
-  const receipt = await harness.runner.run(AGENT_A, pluginId, packageId, 'run')
+  const receipt = await runApproved(harness, pluginId, packageId)
   if (!receipt.ok) throw new Error(receipt.message)
   return pluginId
 }

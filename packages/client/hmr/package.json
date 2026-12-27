@@ -1,7 +1,7 @@
 {
   "name": "@agentbrain-harness/client-hmr",
   "description": "Dev-only hot-reload driver for script-loaded client entries: SSE rebuilt frames → invalidate/prefetch → fiber swap through the vendored Loader entry",
-  "version": "0.1.0-rc.12",
+  "version": "0.1.2",
   "publishConfig": {
     "access": "public"
   },
@@ -47,8 +47,10 @@
     "@agentbrain-harness/cordis": "workspace:^"
   },
   "devDependencies": {
+    "@agentbrain-harness/credentials": "workspace:^",
     "@agentbrain-harness/schemastery": "workspace:^",
     "@agentbrain-harness/cordis-plugin-loader": "workspace:^",
+    "@agentbrain-harness/client-connection": "workspace:^",
     "@agentbrain-harness/client-modules": "workspace:^",
     "@agentbrain-harness/host-webserver": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",

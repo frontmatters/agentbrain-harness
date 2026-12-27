@@ -36,7 +36,27 @@ export function isSkillName(name: string): boolean {
 }
 
 /** Origin bucket for a skill contribution. The value is prompt-visible metadata, not precedence by itself. */
-export type SkillSource = 'project-dsh' | 'project-agents' | 'agentbrain-local' | 'runtime' | 'user-dsh' | 'agentbrain-system' | 'user-agents' | 'custom' | 'bundled' | (string & {})
+export type SkillSource = 'project-abh' | 'project-agents' | 'agentbrain-local' | 'runtime' | 'user-abh' | 'agentbrain-system' | 'user-agents' | 'custom' | 'bundled' | (string & {})
+
+/**
+ * Source values renamed with the fork's brand, mapped to their current form.
+ * A provider built against the upstream release may still report them.
+ */
+const LEGACY_SKILL_SOURCES: ReadonlyMap<string, SkillSource> = new Map<string, SkillSource>([
+  ['project-dsh', 'project-abh'], // rebrand:keep — accepted on read
+  ['user-dsh', 'user-abh'], // rebrand:keep — accepted on read
+])
+
+/**
+ * Map a skill source reported under its upstream name to the current value.
+ * The skill service applies this to every summary and loaded definition, so
+ * consumers only ever see `project-abh` / `user-abh`.
+ * @param source - source value as a provider reported it.
+ * @returns the current spelling of that source; unknown values pass through.
+ */
+export function normalizeSkillSource(source: SkillSource): SkillSource {
+  return LEGACY_SKILL_SOURCES.get(source) ?? source
+}
 
 /** Optional provider-specific base used by loaded skill bodies to resolve relative resources. */
 export type SkillResourceBase =
@@ -548,7 +568,8 @@ export class SkillRegistry extends Service {
       this.invalidateEntry(match)
       return undefined
     }
-    return definition
+    const source = normalizeSkillSource(definition.source)
+    return source === definition.source ? definition : { ...definition, source }
   }
 
   private async collect(options: SkillViewOptions): Promise<CollectResult> {
@@ -815,7 +836,7 @@ function toSummary(skill: SkillDefinition | SkillCandidate): SkillSummary {
     ...whenToUse !== undefined ? { whenToUse } : {},
     ...argumentHint !== undefined ? { argumentHint } : {},
     invocation,
-    source,
+    source: normalizeSkillSource(source),
     provider,
     ...resourceBase !== undefined ? { resourceBase } : {},
   }

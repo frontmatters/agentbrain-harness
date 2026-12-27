@@ -29,7 +29,8 @@
   - list:
     - listitem:
       - text: minimax-cn
-      - img "API key configured"
+      - img "Connected"
+      - button "Test minimax-cn connection": Test
       - button "Edit minimax-cn": Edit
       - button "Delete minimax-cn": Delete
     - listitem:
@@ -53,6 +54,7 @@
           - option "openai-completions" [selected]
           - option "openai-responses"
           - option "anthropic-messages"
+          - option "google-generative-ai"
         - region "Models":
           - text: Models Customized model catalog
           - button "Restore defaults"

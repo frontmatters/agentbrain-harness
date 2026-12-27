@@ -1,7 +1,7 @@
 {
   "name": "@agentbrain-harness/permission-presets",
   "description": "User-facing permission presets (ctx.permissionPresets) for the agentBrain Harness: one product-level Permissions select bundling the sandbox-mode and approval-policy knobs, written through to their own session events",
-  "version": "0.1.0-rc.12",
+  "version": "0.1.2",
   "publishConfig": {
     "access": "public"
   },
@@ -41,31 +41,31 @@
   ],
   "license": "MIT",
   "peerDependencies": {
-    "@agentbrain-harness/shell": "workspace:^",
     "@agentbrain-harness/commands": "workspace:^",
+    "@agentbrain-harness/cordis": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",
     "@agentbrain-harness/sandbox": "workspace:^",
     "@agentbrain-harness/sandbox-policy": "workspace:^",
     "@agentbrain-harness/session": "workspace:^",
     "@agentbrain-harness/session-projection": "workspace:^",
     "@agentbrain-harness/settings": "workspace:^",
-    "@agentbrain-harness/user-approval": "workspace:^",
-    "@agentbrain-harness/cordis": "workspace:^"
+    "@agentbrain-harness/shell": "workspace:^",
+    "@agentbrain-harness/user-approval": "workspace:^"
   },
   "dependencies": {
     "@agentbrain-harness/schemastery": "workspace:^",
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@agentbrain-harness/shell": "workspace:^",
     "@agentbrain-harness/commands": "workspace:^",
+    "@agentbrain-harness/cordis": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",
     "@agentbrain-harness/sandbox": "workspace:^",
     "@agentbrain-harness/sandbox-policy": "workspace:^",
     "@agentbrain-harness/session": "workspace:^",
     "@agentbrain-harness/session-projection": "workspace:^",
     "@agentbrain-harness/settings": "workspace:^",
-    "@agentbrain-harness/user-approval": "workspace:^",
-    "@agentbrain-harness/cordis": "workspace:^"
+    "@agentbrain-harness/shell": "workspace:^",
+    "@agentbrain-harness/user-approval": "workspace:^"
   }
 }

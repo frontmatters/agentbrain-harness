@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import * as yaml from 'js-yaml'
 import { describe, expect, it } from 'vitest'
@@ -7,6 +7,19 @@ const root = resolve(import.meta.dirname, '..')
 const runnerPrivatePnpmDestination = '${{ runner.temp }}/setup-pnpm'
 
 describe('CI workflow', () => {
+  it('pins every external action to a full commit SHA', () => {
+    // A tag or branch can be moved by whoever controls the action's repository;
+    // publish jobs hold the npm and PyPI publishing identity, so a moved ref
+    // could publish or exfiltrate. Local workflows (./) are exempt.
+    const dir = resolve(root, '.github/workflows')
+    const unpinned = readdirSync(dir)
+      .filter(file => file.endsWith('.yml') || file.endsWith('.yaml'))
+      .flatMap(file => [...readFileSync(resolve(dir, file), 'utf8').matchAll(/^\s*-?\s*uses:\s*(\S+)/gm)]
+        .map(match => `${file}: ${match[1]!}`))
+      .filter(entry => !/: \.\//.test(entry) && !/@[0-9a-f]{40}$/.test(entry))
+    expect(unpinned).toEqual([])
+  })
+
   it('isolates every pnpm action setup destination per runner', () => {
     const workflow: unknown = yaml.load(readFileSync(resolve(root, '.github/workflows/ci.yml'), 'utf8'))
     if (!isRecord(workflow) || !isRecord(workflow.jobs)) throw new TypeError('CI workflow must define jobs')
@@ -81,11 +94,11 @@ describe('CI workflow', () => {
     expect(nativeCommandSteps.map(step => step.run)).toContain('pnpm run check:ci:windows-complete')
 
     // wine-apt-cache: master-only, seeds the Wine apt cache.
-    expect(wineAptCache.if).toBe("github.event_name == 'push' && github.ref == 'refs/heads/master'")
+    expect(wineAptCache.if).toBe("github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')")
     expect(wineAptCache['runs-on']).toBe('ubuntu-latest')
 
     // serial-windows: master-only standby, self-hosted, non-blocking.
-    expect(serialWindows.if).toBe("github.event_name == 'push' && github.ref == 'refs/heads/master'")
+    expect(serialWindows.if).toBe("github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')")
     expect(serialWindows['runs-on']).toEqual(['self-hosted', 'abh-win-ci', 'windows'])
     expect(serialWindows.name).toBe('serial / windows (self-hosted standby)')
 
@@ -132,7 +145,7 @@ describe('CI workflow', () => {
       if (!isRecord(job)) throw new TypeError(`${name} must be defined`)
       expect(job.concurrency).toBeUndefined()
       // Both stay master-push-only; that is what makes the push carve-out safe.
-      expect(job.if).toBe("github.event_name == 'push' && github.ref == 'refs/heads/master'")
+      expect(job.if).toBe("github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master')")
     }
 
     // What bounds the cost of exempting push: a master push may only carry the
@@ -241,7 +254,6 @@ describe('E2B e2e workflow', () => {
 describe('DeepSeek e2e workflow', () => {
   it('prepares bubblewrap from the pinned payload without a package transaction', () => {
     const workflow = loadWorkflow('.github/workflows/e2e.yml')
-    expect(workflow.on).toEqual({ workflow_dispatch: null }) // No automatic runs until the CI key is provisioned.
     const e2e = workflowJob(workflow, 'e2e')
     if (!Array.isArray(e2e.steps)) throw new TypeError('DeepSeek e2e workflow must define steps')
 
@@ -252,6 +264,16 @@ describe('DeepSeek e2e workflow', () => {
     expect(JSON.stringify(steps)).not.toContain('apt-get')
   })
 
+  it('runs nightly and on every push to main, the trunk (security audit 2026-12, decision 8)', () => {
+    const workflow = loadWorkflow('.github/workflows/e2e.yml')
+    // A scheduled run uses the default branch; main must be that branch on the forge.
+    const includesMain: unknown = expect.arrayContaining(['main'])
+    expect(workflow.on).toMatchObject({
+      schedule: [{ cron: '17 0 * * *' }],
+      push: { branches: includesMain },
+    })
+  })
+
   it('pins bubblewrap to a snapshot rather than the rotating Ubuntu package pool', () => {
     const script = readFileSync(resolve(root, 'scripts/prepare-ci-bubblewrap.sh'), 'utf8')
     expect(script).toMatch(/readonly BUBBLEWRAP_SNAPSHOT='\d{8}T\d{6}Z'/)
@@ -259,6 +281,28 @@ describe('DeepSeek e2e workflow', () => {
     expect(script).toContain('https://snapshot.ubuntu.com/ubuntu/${BUBBLEWRAP_SNAPSHOT}/pool/')
     expect(script).toContain('sha256sum --check --status')
     expect(script).not.toContain('https://archive.ubuntu.com/ubuntu/pool/')
+  })
+})
+
+describe('Security scan workflow (security audit 2026-12)', () => {
+  it('scans on every push and nightly with a read-only token', () => {
+    const workflow = loadWorkflow('.github/workflows/security.yml')
+    // `push:` with no filter parses as null: every branch, the audit branch included.
+    const daily: unknown = expect.stringMatching(/^\S+ \S+ \* \* \*$/)
+    expect(workflow.on).toEqual({ push: null, schedule: [{ cron: daily }] })
+    expect(workflow.permissions).toEqual({ contents: 'read' })
+  })
+
+  it('runs a checksum-verified Trivy binary and a pinned Semgrep with the OWASP rules', () => {
+    const scan = workflowJob(loadWorkflow('.github/workflows/security.yml'), 'scan')
+    if (!Array.isArray(scan.steps)) throw new TypeError('security scan must define steps')
+    const runs = scan.steps.filter(isRecord).map(step => typeof step.run === 'string' ? step.run : '').join('\n')
+    expect(runs).toMatch(/v=\d+\.\d+\.\d+ sum=[0-9a-f]{64}/)
+    expect(runs).toContain('sha256sum -c -')
+    expect(runs).toContain('--scanners vuln,secret,misconfig --severity HIGH,CRITICAL')
+    expect(runs).toContain('--exit-code 1')
+    expect(runs).toMatch(/pip install -q semgrep==\d+\.\d+\.\d+/)
+    expect(runs).toContain('--config p/owasp-top-ten --error')
   })
 })
 
@@ -332,7 +376,7 @@ describe('Python release workflows', () => {
       step => typeof step.uses === 'string' && step.uses.startsWith('actions/checkout@'),
     )).toBe(false)
     expect([...runtimeSteps, ...sdkSteps].filter(
-      step => step.uses === 'pypa/gh-action-pypi-publish@release/v1',
+      step => typeof step.uses === 'string' && /^pypa\/gh-action-pypi-publish@[0-9a-f]{40}$/.test(step.uses),
     )).toHaveLength(2)
     expect(runtimePublish).toMatchObject({
       with: { 'packages-dir': 'dist/runtime/', attestations: false },

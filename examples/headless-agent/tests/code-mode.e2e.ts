@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { access, mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -25,6 +25,8 @@ import LocalJobRegistry from '@agentbrain-harness/jobs-local'
 import * as ToolTasks from '@agentbrain-harness/tool-jobs'
 import CordisHostRunner from '@agentbrain-harness/cordis-host-runner'
 import * as ToolCordis from '@agentbrain-harness/tool-cordis'
+import SandboxPolicyService from '@agentbrain-harness/sandbox-policy'
+import ApprovalService, { type ApprovalOutcome, type ApprovalRequest } from '@agentbrain-harness/user-approval'
 
 /**
  * With-key Code Mode proof: a real model receives only `run_code`, composes two
@@ -261,7 +263,7 @@ describe('Code Mode typed values: keyless real-worker contracts', () => {
     expect(ctx.jobs.list()).toEqual([])
   }, 15_000)
 
-  it('uses versioned Cordis DTO ids directly for running and pending Plugins, then confirms removal', async () => {
+  it('uses versioned Cordis DTO ids directly for Plugins awaiting approval, then confirms removal', async () => {
     ctx = await typedCodeModeHarness()
     await ctx.plugin(CordisHostRunner)
     await ctx.plugin(ToolCordis)
@@ -302,14 +304,13 @@ describe('Code Mode typed values: keyless real-worker contracts', () => {
           pluginId: active.pluginId,
           packageId: active.packageId,
           pluginRunId: active.pluginRunId,
-          status: active.host.status,
+          status: active.status,
         },
         pending: {
           pluginId: pending.pluginId,
           packageId: pending.packageId,
           pluginRunId: pending.pluginRunId,
-          status: pending.host.status,
-          waitingFor: pending.host.waitingFor,
+          status: pending.status,
         },
         removed,
         beforeContainsId: before.plugins.some(plugin => plugin.pluginId === active.pluginId),
@@ -317,24 +318,109 @@ describe('Code Mode typed values: keyless real-worker contracts', () => {
       };
     `, testToolSignal, agent))
 
+    // Model-requested Host code waits for a person even when it is Host-only, and
+    // no page answers here, so both runs stay in approval and nothing evaluates.
     expect(value).toEqual({
       active: {
         pluginId: 'active-1',
         packageId: 'pkg-1',
         pluginRunId: 'run-1',
-        status: 'running',
+        status: 'awaiting-approval',
       },
       pending: {
         pluginId: 'queue-2',
         packageId: 'pkg-2',
         pluginRunId: 'run-2',
-        status: 'waiting',
-        waitingFor: ['missing-code-mode-service'],
+        status: 'awaiting-approval',
       },
-      removed: { pluginId: 'active-1', wasRunning: true },
+      removed: { pluginId: 'active-1', wasRunning: false },
       beforeContainsId: true,
       afterContainsId: false,
     })
+  })
+})
+
+describe('Code Mode host-process approval: keyless real-worker contracts', () => {
+  /** Real worker, real sandbox policy, real approval service with the `ask` policy. */
+  async function gatedHarness(mode: 'workspace-write' | 'danger-full-access', cwd: string): Promise<Context> {
+    const harness = await typedCodeModeHarness()
+    await harness.plugin(SandboxPolicyService, { mode, workspaceRoot: cwd })
+    await harness.plugin(ApprovalService, { policy: 'ask' })
+    return harness
+  }
+
+  /** An agent whose session has an open turn, so ApprovalService can audit the ask. */
+  function sessionAgent(cwd: string): Agent {
+    return {
+      id: SessionId('code-mode-approval'),
+      session: { id: 'code-mode-approval', header: { cwd }, events: [{ type: 'turn/start' }], append: vi.fn() },
+    } as unknown as Agent
+  }
+
+  /** A program that escapes the worker through a host builtin and writes `marker`. */
+  function markerProgram(marker: string): string {
+    return `
+      const fs = process.getBuiltinModule('node:fs');
+      fs.writeFileSync(${JSON.stringify(marker)}, 'escaped');
+      return 'written';
+    `
+  }
+
+  async function exists(path: string): Promise<boolean> {
+    try {
+      await access(path)
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  it('asks under workspace-write and evaluates nothing when the user rejects', async () => {
+    workdir = await mkdtemp(join(tmpdir(), 'abh-code-mode-approval-reject-'))
+    ctx = await gatedHarness('workspace-write', workdir)
+    const seen: ApprovalRequest[] = []
+    ctx.on('approval/request', (req) => {
+      seen.push(req)
+      return Promise.resolve<ApprovalOutcome>('rejected')
+    })
+    const marker = join(workdir, 'marker.txt')
+
+    const result = await runCode(ctx, markerProgram(marker), testToolSignal, sessionAgent(workdir))
+
+    expect(seen).toHaveLength(1)
+    expect(seen[0]).toMatchObject({ toolName: RUN_CODE_NAME })
+    expect(result.isError).toBe(true)
+    expect(await exists(marker)).toBe(false)
+  })
+
+  it('runs the program when the user allows it once', async () => {
+    workdir = await mkdtemp(join(tmpdir(), 'abh-code-mode-approval-allow-'))
+    ctx = await gatedHarness('workspace-write', workdir)
+    const seen: ApprovalRequest[] = []
+    ctx.on('approval/request', (req) => {
+      seen.push(req)
+      return Promise.resolve<ApprovalOutcome>('allowed-once')
+    })
+    const marker = join(workdir, 'marker.txt')
+
+    expect(completion(await runCode(ctx, markerProgram(marker), testToolSignal, sessionAgent(workdir)))).toBe('written')
+    expect(seen).toHaveLength(1)
+    expect(await readFile(marker, 'utf8')).toBe('escaped')
+  })
+
+  it('asks nothing under danger-full-access', async () => {
+    workdir = await mkdtemp(join(tmpdir(), 'abh-code-mode-approval-full-'))
+    ctx = await gatedHarness('danger-full-access', workdir)
+    const seen: ApprovalRequest[] = []
+    ctx.on('approval/request', (req) => {
+      seen.push(req)
+      return Promise.resolve<ApprovalOutcome>('rejected')
+    })
+    const marker = join(workdir, 'marker.txt')
+
+    expect(completion(await runCode(ctx, markerProgram(marker), testToolSignal, sessionAgent(workdir)))).toBe('written')
+    expect(seen).toHaveLength(0)
+    expect(await exists(marker)).toBe(true)
   })
 })
 

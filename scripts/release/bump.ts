@@ -53,7 +53,7 @@ interface PlannedVersion {
 }
 
 /** One private abh package whose version follows the publishable family. */
-interface PrivateDshVersion {
+interface PrivateAbhVersion {
   /** Repository-relative manifest path. */
   readonly manifestPath: string
   /** Package directory used in bump output. */
@@ -252,7 +252,7 @@ function rootVersion(root: string): string {
  * @param root - repository root.
  * @returns Private package manifests sorted by path.
  */
-function privateDshVersions(root: string): PrivateDshVersion[] {
+function privateAbhVersions(root: string): PrivateAbhVersion[] {
   return globSync('packages/*/*/package.json', { cwd: root })
     .map(path => path.replaceAll('\\', '/'))
     .sort()
@@ -307,7 +307,7 @@ export function planShared(
     })
   }
   const publishableManifests = new Set(members.map(member => `${member.directory}/package.json`))
-  for (const entry of privateDshVersions(root)) {
+  for (const entry of privateAbhVersions(root)) {
     if (publishableManifests.has(entry.manifestPath)) continue
     planned.push({
       manifestPath: entry.manifestPath,

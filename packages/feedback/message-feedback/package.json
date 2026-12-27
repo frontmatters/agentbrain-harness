@@ -1,7 +1,7 @@
 {
   "name": "@agentbrain-harness/message-feedback",
   "description": "Lifecycle-bound per-message rating and note sidecar for the agentBrain Harness",
-  "version": "0.1.0-rc.12",
+  "version": "0.1.2",
   "publishConfig": {
     "access": "public"
   },
@@ -50,22 +50,23 @@
   "license": "MIT",
   "peerDependencies": {
     "@agentbrain-harness/brand": "workspace:^",
+    "@agentbrain-harness/cordis": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",
     "@agentbrain-harness/llm": "workspace:^",
     "@agentbrain-harness/session": "workspace:^",
     "@agentbrain-harness/session-persistence": "workspace:^",
     "@agentbrain-harness/storage-domain": "workspace:^",
-    "@agentbrain-harness/typert-protocol": "workspace:^",
-    "@agentbrain-harness/cordis": "workspace:^"
+    "@agentbrain-harness/typert-protocol": "workspace:^"
   },
   "dependencies": {
     "@agentbrain-harness/schemastery": "workspace:^",
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@agentbrain-harness/brand": "workspace:^",
+    "@agentbrain-harness/cordis": "workspace:^",
     "@agentbrain-harness/cordis-plugin-include": "workspace:^",
     "@agentbrain-harness/cordis-plugin-loader": "workspace:^",
-    "@agentbrain-harness/brand": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",
     "@agentbrain-harness/llm": "workspace:^",
     "@agentbrain-harness/session": "workspace:^",
@@ -74,7 +75,6 @@
     "@agentbrain-harness/storage": "workspace:^",
     "@agentbrain-harness/storage-domain": "workspace:^",
     "@agentbrain-harness/storage-json": "workspace:^",
-    "@agentbrain-harness/typert-protocol": "workspace:^",
-    "@agentbrain-harness/cordis": "workspace:^"
+    "@agentbrain-harness/typert-protocol": "workspace:^"
   }
 }

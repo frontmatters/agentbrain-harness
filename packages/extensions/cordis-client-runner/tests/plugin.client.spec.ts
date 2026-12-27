@@ -52,6 +52,8 @@ interface Bench {
   } }
   /** Resolutions the host received. */
   resolved: { requestId: string; resolution: unknown }[]
+  /** Argument lists the namespace's `runHostHalf` received, in order. */
+  hostHalfCalls: unknown[][]
   /** What the namespace received. */
   invoked: { pluginId: CordisDynamicPluginId; pluginRunId: CordisDynamicPluginRunId; method: string; args: unknown }[]
   /** Answer of the next invoke call. */
@@ -116,6 +118,7 @@ async function boot(): Promise<Bench> {
     pluginRunId: RUN,
   } }
   const resolved: { requestId: string; resolution: unknown }[] = []
+  const hostHalfCalls: unknown[][] = []
   const renderFailures: Bench['renderFailures'] = []
   const reportRefused = { current: false }
   // Every generated Remote method resolves to a RemoteResult: the carrier folds
@@ -124,9 +127,12 @@ async function boot(): Promise<Bench> {
   const namespace = {
     syncInspectManifest: () => answered(null),
     resolveInspectQuery: () => answered({ accepted: true }),
-    runHostHalf: () => answered({
-      ok: true, pluginId: PLUGIN, packageId: PACKAGE, pluginRunId: RUN, waitingFor: [], startedHere: true,
-    }),
+    runHostHalf: (...args: unknown[]) => {
+      hostHalfCalls.push(args)
+      return answered({
+        ok: true, pluginId: PLUGIN, packageId: PACKAGE, pluginRunId: RUN, waitingFor: [], startedHere: true,
+      })
+    },
     settleUserRun: () => answered({
       ok: true, pluginId: PLUGIN, packageId: PACKAGE, pluginRunId: RUN, waitingFor: [],
     }),
@@ -186,6 +192,7 @@ async function boot(): Promise<Bench> {
     ctx,
     source,
     resolved,
+    hostHalfCalls,
     invoked,
     invokeResult,
     invokeThrow,
@@ -359,6 +366,7 @@ describe('browser half', () => {
       name: 'demo',
       purpose: 'show a clock',
       requiresApproval: true,
+      hasClientHalf: true,
     })
     await bench.settle()
     // The event's own fields reach the activity: a surface groups the row by
@@ -372,12 +380,41 @@ describe('browser half', () => {
       name: 'demo',
       purpose: 'show a clock',
     })
-    await bench.ctx.dynamicCordisRunner.approve(request, false)
+    await bench.ctx.dynamicCordisRunner.approve(request)
     expect(bench.resolved).toEqual([{
       requestId: request, resolution: { ok: true, pluginRunId: RUN },
     }])
     expect(bench.ctx.dynamicCordisRunner.isLoaded(PLUGIN)).toBe(true)
     expect(bench.ctx.dynamicCordisRunner.activeRuns.getSnapshot().size).toBe(0)
+  })
+
+  it('approves a host-only run request over the wire with one Package per decision', async () => {
+    const bench = await boot()
+    const request = 'rr-host' as ApprovalRequestId
+    forward(bench.ctx, 'cordis/request-run', {
+      requestId: request,
+      agentId: AGENT,
+      pluginId: PLUGIN,
+      packageId: PACKAGE,
+      mode: 'run',
+      name: 'demo',
+      purpose: 'watch a folder',
+      requiresApproval: true,
+      hasClientHalf: false,
+    })
+    await bench.settle()
+    expect(bench.ctx.dynamicCordisRunner.activeRuns.getSnapshot().get(PLUGIN))
+      .toMatchObject({ phase: 'awaiting-approval', requestId: request })
+    expect(bench.hostHalfCalls).toEqual([])
+
+    await bench.ctx.dynamicCordisRunner.approve(request)
+
+    // The Remote call carries exactly the five Package-scoped arguments.
+    expect(bench.hostHalfCalls).toEqual([[AGENT, PLUGIN, PACKAGE, 'run', request]])
+    // The host settles a host-only request when its host half starts.
+    expect(bench.resolved).toEqual([])
+    expect(bench.ctx.dynamicCordisRunner.isLoaded(PLUGIN)).toBe(false)
+    expect(bench.ctx.dynamicCordisRunner.lastRunError.getSnapshot().size).toBe(0)
   })
 
   it('drops the affordance when another page answers the request', async () => {
@@ -392,6 +429,7 @@ describe('browser half', () => {
       name: 'demo',
       purpose: 'p',
       requiresApproval: true,
+      hasClientHalf: true,
     })
     await bench.settle()
     forward(bench.ctx, 'cordis/request-run-resolved', {
@@ -400,7 +438,7 @@ describe('browser half', () => {
     await bench.settle()
     expect(bench.ctx.dynamicCordisRunner.activeRuns.getSnapshot().size).toBe(0)
     // Answering a settled request is a no-op, not an error.
-    await bench.ctx.dynamicCordisRunner.approve(request, false)
+    await bench.ctx.dynamicCordisRunner.approve(request)
     expect(bench.resolved).toEqual([])
   })
 
@@ -416,6 +454,7 @@ describe('browser half', () => {
       name: 'demo',
       purpose: 'p',
       requiresApproval: true,
+      hasClientHalf: true,
     })
     await bench.settle()
     let loads = 0

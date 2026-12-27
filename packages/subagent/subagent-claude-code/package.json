@@ -1,7 +1,7 @@
 {
   "name": "@agentbrain-harness/subagent-claude-code",
   "description": "One-shot Claude Code subagent provider over the official Agent SDK",
-  "version": "0.1.0-rc.12",
+  "version": "0.1.2",
   "publishConfig": {
     "access": "public"
   },
@@ -38,23 +38,24 @@
     }
   },
   "peerDependencies": {
+    "@agentbrain-harness/cordis": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",
     "@agentbrain-harness/llm": "workspace:^",
     "@agentbrain-harness/session": "workspace:^",
     "@agentbrain-harness/subagent": "workspace:^",
     "@agentbrain-harness/subprocess": "workspace:^",
-    "@agentbrain-harness/timeout": "workspace:^",
-    "@agentbrain-harness/cordis": "workspace:^"
+    "@agentbrain-harness/timeout": "workspace:^"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "0.93.0",
-    "@anthropic-ai/claude-agent-sdk": "0.3.220",
     "@agentbrain-harness/schemastery": "workspace:^",
-    "@modelcontextprotocol/sdk": "^1.29.0",
-    "zod": "^4.4.3"
+    "@anthropic-ai/claude-agent-sdk": "0.3.220",
+    "@anthropic-ai/sdk": "0.93.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@agentbrain-harness/agent": "workspace:^",
+    "@agentbrain-harness/cordis": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",
     "@agentbrain-harness/llm": "workspace:^",
     "@agentbrain-harness/loader-smoke": "workspace:^",
@@ -62,7 +63,6 @@
     "@agentbrain-harness/subagent": "workspace:^",
     "@agentbrain-harness/subprocess": "workspace:^",
     "@agentbrain-harness/subprocess-local": "workspace:^",
-    "@agentbrain-harness/timeout": "workspace:^",
-    "@agentbrain-harness/cordis": "workspace:^"
+    "@agentbrain-harness/timeout": "workspace:^"
   }
 }

@@ -1,7 +1,7 @@
 {
   "name": "@agentbrain-harness/tool-todo",
   "description": "Model-facing todo_write tool over the agentBrain Harness event-sourced session log",
-  "version": "0.1.0-rc.12",
+  "version": "0.1.2",
   "publishConfig": {
     "access": "public"
   },
@@ -38,22 +38,23 @@
   "license": "MIT",
   "dependencies": {
     "@agentbrain-harness/schemastery": "workspace:^",
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   },
   "peerDependencies": {
     "@agentbrain-harness/agent": "workspace:^",
+    "@agentbrain-harness/cordis": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",
     "@agentbrain-harness/session": "workspace:^",
     "@agentbrain-harness/session-projection": "workspace:^",
-    "@agentbrain-harness/tools": "workspace:^",
-    "@agentbrain-harness/cordis": "workspace:^"
+    "@agentbrain-harness/tools": "workspace:^"
   },
   "devDependencies": {
-    "@agentbrain-harness/cordis-plugin-include": "workspace:^",
-    "@agentbrain-harness/cordis-plugin-loader": "workspace:^",
     "@agentbrain-harness/agent": "workspace:^",
     "@agentbrain-harness/agent-loop": "workspace:^",
     "@agentbrain-harness/agent-loop-testkit": "workspace:^",
+    "@agentbrain-harness/cordis": "workspace:^",
+    "@agentbrain-harness/cordis-plugin-include": "workspace:^",
+    "@agentbrain-harness/cordis-plugin-loader": "workspace:^",
     "@agentbrain-harness/host-apiproxy": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",
     "@agentbrain-harness/llm": "workspace:^",
@@ -61,7 +62,6 @@
     "@agentbrain-harness/session-projection": "workspace:^",
     "@agentbrain-harness/system-prompt": "workspace:^",
     "@agentbrain-harness/tools": "workspace:^",
-    "@agentbrain-harness/user-questions": "workspace:^",
-    "@agentbrain-harness/cordis": "workspace:^"
+    "@agentbrain-harness/user-questions": "workspace:^"
   }
 }

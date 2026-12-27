@@ -10,7 +10,7 @@ import * as FsPolicy from '@agentbrain-harness/fs-observation-policy'
 import SandboxedFileSystem from '@agentbrain-harness/fs-sandbox'
 import { CallId } from '@agentbrain-harness/llm'
 import { LocalSandboxProvider } from '@agentbrain-harness/sandbox-local'
-import { seatbeltProfileArgs } from '@agentbrain-harness/sandbox-local/src/profiles.ts'
+import { bwrapProfileArgs, seatbeltProfileArgs } from '@agentbrain-harness/sandbox-local/src/profiles.ts'
 import SandboxPolicyService from '@agentbrain-harness/sandbox-policy'
 import { SessionId } from '@agentbrain-harness/session'
 import * as ToolFs from '@agentbrain-harness/tool-fs'
@@ -18,9 +18,7 @@ import type { ToolResult } from '@agentbrain-harness/tools'
 import { launcherPath } from '@agentbrain-harness/node-addon-landlock-run'
 import * as agentSpine from '../src/index.ts'
 
-const bwrapUsable = spawnSync('bwrap', [
-  '--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc', '--die-with-parent', '--', 'true',
-], { timeout: 5_000, stdio: 'ignore' }).status === 0
+const bwrapUsable = spawnSync('bwrap', [...bwrapProfileArgs({ mode: 'read-only', workspaceRoot: '/' }), '--', 'true'], { timeout: 5_000, stdio: 'ignore' }).status === 0
 const landlockUsable = spawnSync(launcherPath(), ['--probe'], { timeout: 5_000, stdio: 'ignore' }).status === 0
 const seatbeltUsable = process.platform === 'darwin'
   && spawnSync('sandbox-exec', [...seatbeltProfileArgs({ mode: 'workspace-write', workspaceRoot: homedir() }), '--', 'true'], { timeout: 5_000, stdio: 'ignore' }).status === 0

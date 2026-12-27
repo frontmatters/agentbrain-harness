@@ -6,11 +6,14 @@
  * @module @agentbrain-harness/tools/src/code-mode
  */
 
-import { CallId, createUserMessage, HarnessError } from '@agentbrain-harness/llm'
+import { assertNever, CallId, createUserMessage, HarnessError } from '@agentbrain-harness/llm'
 import type { ContentBlock } from '@agentbrain-harness/llm'
 import type { CodeBindingFunction, CodeRunResult, CodeRuntime } from '@agentbrain-harness/code-runtime'
 import { snapshotJsonValue } from '@agentbrain-harness/session'
 import type { JsonValue } from '@agentbrain-harness/session'
+import type { ApprovalService } from '@agentbrain-harness/user-approval'
+import type { SandboxMode } from '@agentbrain-harness/sandbox'
+import type { SandboxPolicyService } from '@agentbrain-harness/sandbox-policy'
 import { defineTool, parameterSchemaSpecToJsonSchema } from './schema.ts'
 import { TOOL_RUNTIME_SCHEDULER } from './index.ts'
 import type { CodeDispatchLog, ToolDefinition, ToolExecutionResult, ToolRuntime, ToolRunContext } from './index.ts'
@@ -168,6 +171,67 @@ function jsonNormalizeArgs(value: unknown): { dispatched: unknown; logged: unkno
   return { dispatched: snapshot, logged }
 }
 
+/**
+ * The only effective sandbox mode in which `run_code` runs without asking: the
+ * session already runs bash and the file tools unconfined, so a program in the
+ * host process gains nothing the session does not already have.
+ */
+const UNCONFINED_SANDBOX_MODE: SandboxMode = 'danger-full-access'
+
+/**
+ * The part of `ctx.sandboxPolicy` that `run_code` reads: per-call resolution of
+ * the session override, else the deployment default.
+ */
+export type RunCodeSandboxPolicy = Pick<SandboxPolicyService, 'resolve'>
+
+/**
+ * Ask before a program runs in the host process. The worker thread that
+ * evaluates it is containment, not a sandbox: model code reaches every Node
+ * builtin with the host process's authority, outside whatever sandbox the
+ * session's bash and file tools run under. So unless the session's effective
+ * mode is already {@link UNCONFINED_SANDBOX_MODE}, every call needs an
+ * `allowed-once` from the user, asked through `ctx.approval` with the same
+ * fields as the bash escalation request. Every other path throws before
+ * anything is evaluated, and the registry turns the throw into the call's
+ * isError result.
+ *
+ * A composition with no sandbox policy confines nothing: bash and the file
+ * tools refuse to load a confining backend without one, so `run_code` adds no
+ * authority there and runs without asking.
+ */
+async function approveHostRun(
+  exec: ToolRunContext,
+  description: string,
+  sandboxPolicy: RunCodeSandboxPolicy | undefined,
+  approval: ApprovalService | undefined,
+): Promise<void> {
+  if (sandboxPolicy === undefined) return
+  const agent = exec.agent
+  const mode = sandboxPolicy.resolve(agent === undefined ? {} : { session: agent.session }).mode
+  if (mode === UNCONFINED_SANDBOX_MODE) return
+  const needsApproval = `${RUN_CODE_NAME} runs programs in the host process outside the "${mode}" sandbox and requires approval`
+  if (approval === undefined) {
+    throw new Error(`${needsApproval}, but no approval service is composed`)
+  }
+  if (agent === undefined) {
+    throw new Error(`${needsApproval}, but the call has no agent to route it through`)
+  }
+  const outcome = await approval.request({
+    agent,
+    toolName: RUN_CODE_NAME,
+    callId: exec.callId,
+    reason: `run a program in the host process with full access, outside the "${mode}" sandbox: ${description}`,
+    signal: exec.signal,
+  })
+  switch (outcome) {
+    case 'allowed-once': return
+    case 'rejected': throw new Error(`the user rejected running this ${RUN_CODE_NAME} program; nothing was executed`)
+    case 'cancelled': throw new Error(`approval for running this ${RUN_CODE_NAME} program was cancelled; nothing was executed`)
+    case 'unavailable': throw new Error(`${needsApproval}, but no approval channel is available; nothing was executed`)
+    default: return assertNever(outcome, 'ApprovalOutcome')
+  }
+}
+
 /** Two-space JSON presentation, matching the existing shallow `run_code` text contract. */
 const JSON_INDENT = '  '
 
@@ -280,6 +344,10 @@ export interface RunCodeBridgeOptions {
   maxParallel: number
   /** Runs the contained `tools/code-dispatch-log` waterfall over one settled sub-dispatch (the registry's private invoker). */
   shapeDispatchLog: (dispatch: CodeDispatchLog) => Promise<ContentBlock[]>
+  /** Reads `ctx.sandboxPolicy` at call time: `undefined` when the composition has none. */
+  peekSandboxPolicy: () => RunCodeSandboxPolicy | undefined
+  /** Reads `ctx.approval` at call time: `undefined` when no approval service is composed. */
+  peekApproval: () => ApprovalService | undefined
 }
 
 /**
@@ -294,7 +362,7 @@ export interface RunCodeBridgeOptions {
  * @returns the registry-ready definition.
  */
 export function createRunCodeTool(registry: ToolRuntime, options: RunCodeBridgeOptions): ToolDefinition {
-  const { requireRuntime, peekRuntime, maxParallel, shapeDispatchLog } = options
+  const { requireRuntime, peekRuntime, maxParallel, shapeDispatchLog, peekSandboxPolicy, peekApproval } = options
   const definition = defineTool({
     name: RUN_CODE_NAME,
     // The description and `code` parameter description are placeholders here:
@@ -332,6 +400,11 @@ export function createRunCodeTool(registry: ToolRuntime, options: RunCodeBridgeO
         throw new Error('invalid description: expected a non-empty string')
       }
       const runtime = requireRuntime()
+      // Before anything evaluates: outside danger-full-access the user decides.
+      await approveHostRun(exec, args.description, peekSandboxPolicy(), peekApproval())
+      // An abort that lands after the grant (or while an answerer ignored the
+      // signal) must still stop the run before anything evaluates.
+      exec.signal.throwIfAborted()
 
       // The run-scoped abort: follows the outer signal in, and fires when the
       // run settles for ANY reason, so an in-flight sub-dispatch is aborted

@@ -133,6 +133,7 @@ function mount(
   const stop = vi.fn()
   const open = vi.fn()
   const slotCalls: string[] = []
+  const trustedImageHosts = createSnapshotStore<readonly string[]>([])
   const viewTabs = options.viewTabs ?? [
     { id: 'chat', label: 'Chat' },
     { id: 'trajectory', label: 'Trajectory' },
@@ -188,6 +189,8 @@ function mount(
           views={views}
           releaseSessionImages={vi.fn()}
           bindDraftMirror={write => wiring.bindMirror(write)}
+          useTrustedImageHosts={bindSnapshotSelector(trustedImageHosts)}
+          t={t}
         />
       )
     }

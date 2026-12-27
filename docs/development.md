@@ -89,7 +89,7 @@ pnpm run build
 
 ### Environment variables
 
-The real DeepSeek adapter and key-backed agent demos read credentials from the environment or from a gitignored `.env` at the repo root:
+The real-API test configs and key-backed demos read credentials from the environment or from a gitignored `.env` at the repo root:
 
 ```sh
 DEEPSEEK_API_KEY=sk-...
@@ -97,6 +97,8 @@ DEEPSEEK_BASE_URL=https://... # optional
 ```
 
 `DEEPSEEK_BASE_URL` is optional and defaults to the public API. Never commit real credentials. The real-API e2e suites self-skip when `DEEPSEEK_API_KEY` is not set.
+
+The `abh` CLI is stricter: it treats the directory it runs in as a project, and provider configuration (API keys, base URLs, endpoints, OAuth hosts) in a project `.env` is ignored with a warning, so `pnpm abh` run from the repo root does not see a key that only the root `.env` holds. For the CLI, export the key or put it in `$ABH_HOME/.env`.
 
 ### Git integrations
 
@@ -132,7 +134,7 @@ Run the repository build separately before using these source-checkout demos:
 pnpm run build
 ```
 
-The one-shot Headless coding agent needs `DEEPSEEK_API_KEY` in the environment or repo-root `.env`:
+The one-shot Headless coding agent needs `DEEPSEEK_API_KEY` in the environment or `$ABH_HOME/.env` (not the repo-root `.env`, see [Environment variables](#environment-variables)):
 
 ```sh
 pnpm abh --profile headless "summarize this workspace"

@@ -11,6 +11,17 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
  * each body in memory, so this cap is also the per-request resident bound. */
 export const DEFAULT_MAX_REQUEST_BODY_BYTES = 160 * 1024 * 1024
 
+/**
+ * Refuse an HTTP request before dispatch: the HTTP twin of
+ * `rejectWebSocketUpgrade`.
+ * @param res - response that receives the minimal plain-text rejection.
+ * @param status - authentication (401) or browser-trust (403) rejection status.
+ */
+export function rejectRequest(res: ServerResponse, status: 401 | 403): void {
+  res.writeHead(status, { 'content-type': 'text/plain; charset=utf-8' })
+  res.end(status === 401 ? 'unauthorized' : 'forbidden')
+}
+
 /** Transport-independent request handler consumed by the Host HTTP bridge. */
 export interface FetchHandler {
   /**

@@ -393,7 +393,9 @@ function Loaded({ injected }: { injected: ModelsSectionFace }): ReactNode {
   // Hand-declared routes live in the pi-ai namespace, which is also the only
   // one whose schema names the protocols one may speak; without it mounted
   // there is nothing to declare and the entry point stays disabled.
-  const protocols = protocolChoices(state.namespaces.get('llm-pi-ai'), schema)
+  const piAi = state.namespaces.get('llm-pi-ai')
+  const protocols = protocolChoices(piAi, schema)
+  const declareRevision = piAi?.revision ?? 0
 
   return (
     <div className={styles['section']}>
@@ -433,10 +435,31 @@ function Loaded({ injected }: { injected: ModelsSectionFace }): ReactNode {
             )
           }
           const open = !adding && editing?.provider === row.entry.provider
-          const credentialConfigured = row.credential?.configured === true
-          const credentialMissing = !credentialConfigured
-            && row.apiKeyEnv !== undefined
-            && row.credential?.configured === false
+          // A route that names a credential reference gets the traffic light;
+          // native and ambient-auth routes stay unmarked as they did before.
+          const hasKeyRef = row.apiKeyEnv !== undefined
+          const credentialMissing = hasKeyRef && row.credential?.configured === false
+          // The dot is a traffic light over the live probe: a missing key is red
+          // before any probe runs, then reachability decides green vs red, with
+          // amber while the endpoint is still being interrogated. A route no
+          // probe runs for (unknown) is Available: green only after a check.
+          const dotKind: 'connected' | 'checking' | 'error' | 'available' = credentialMissing
+            ? 'error'
+            : row.connection === 'connected'
+              ? 'connected'
+              : row.connection === 'error'
+                ? 'error'
+                : row.connection === 'checking' ? 'checking' : 'available'
+          const dotClass = dotKind === 'connected'
+            ? 'credentialDotConfigured'
+            : dotKind === 'error'
+              ? 'credentialDotMissing'
+              : dotKind === 'checking' ? 'credentialDotChecking' : 'credentialDotAvailable'
+          const dotLabel = dotKind === 'connected'
+            ? t('connectionOk')
+            : dotKind === 'error'
+              ? (credentialMissing ? t('credentialMissing') : t('connectionError'))
+              : dotKind === 'checking' ? t('connectionChecking') : t('connectionAvailable')
           return (
             <li key={row.entry.provider} className={styles['rowCard']}>
               <div className={styles['rowHead']}>
@@ -449,27 +472,30 @@ function Loaded({ injected }: { injected: ModelsSectionFace }): ReactNode {
                   {row.entry.declared === true
                     ? <span className={styles['rowTag']}>{t('customTag')}</span>
                     : null}
-                  {credentialConfigured
+                  {hasKeyRef
                     ? (
                       <span
-                        className={`${styles['credentialDot']} ${styles['credentialDotConfigured']}`}
+                        className={`${styles['credentialDot']} ${styles[dotClass]}`}
                         role="img"
-                        aria-label={t('credentialConfigured')}
-                        title={t('credentialConfigured')}
+                        aria-label={dotLabel}
+                        title={dotLabel}
                       />
                     )
-                    : credentialMissing
-                      ? (
-                        <span
-                          className={`${styles['credentialDot']} ${styles['credentialDotMissing']}`}
-                          role="img"
-                          aria-label={t('credentialMissing')}
-                          title={t('credentialMissing')}
-                        />
-                      )
-                      : null}
+                    : null}
                 </span>
                 <span className={styles['rowActions']}>
+                  {hasKeyRef
+                    ? (
+                      <button
+                        type="button"
+                        className={styles['secondaryButton']}
+                        aria-label={providerCopy(t('testConnection'), target)}
+                        onClick={() => { void controller.retestConnection(row.entry.provider, row.entry.settingsNs) }}
+                      >
+                        {t('test')}
+                      </button>
+                    )
+                    : null}
                   <button
                     type="button"
                     className={styles['secondaryButton']}
@@ -659,8 +685,7 @@ function Loaded({ injected }: { injected: ModelsSectionFace }): ReactNode {
                 <CustomProviderCard
                   taken={state.rows.map(row => row.entry.provider)}
                   protocols={protocols}
-                  /* v8 ignore next -- the card only opens from a button disabled without this namespace */
-                  revision={state.namespaces.get('llm-pi-ai')?.revision ?? 0}
+                  revision={declareRevision}
                   api={api}
                   t={t}
                   readOnly={!state.writable}

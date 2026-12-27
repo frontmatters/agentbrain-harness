@@ -15,7 +15,7 @@ describe('abh-skill-badge', () => {
 
     expect(await ctx.skills.list()).toEqual([{
       name: 'abh-badge',
-      description: 'Add the official “powered by abh” badge to documents, pull requests, merge requests, and other content produced with agentBrain Harness. Use whenever creating a pull request or merge request. Also use when the user asks for a abh badge, powered-by-dsh attribution, or a reusable abh badge asset or snippet.',
+      description: 'Add the official “powered by abh” badge to documents, pull requests, merge requests, and other content produced with agentBrain Harness. Use whenever creating a pull request or merge request. Also use when the user asks for a abh badge, powered-by-abh attribution, or a reusable abh badge asset or snippet.',
       invocation: { modelInvocable: true, userInvocable: true },
       provider: 'abh-badge',
       source: 'bundled',

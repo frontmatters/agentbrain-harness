@@ -1,8 +1,10 @@
 /**
  * Worker-thread code runtime: a fresh worker runs each host-type-stripped TypeScript program
  * and bridges bindings over its message port. This is containment, not a security boundary:
- * model code has bash-equivalent trust despite an empty environment, a heap cap, measured
- * event-loop busy-time and wall-time budgets, and termination that also stops synchronous loops.
+ * model code has unsandboxed-bash-equivalent trust despite an empty environment, a heap cap,
+ * measured event-loop busy-time and wall-time budgets, and termination that also stops
+ * synchronous loops. It reaches every Node builtin outside the session's sandbox, which is why
+ * the `run_code` transport asks for approval unless the session runs in `danger-full-access`.
  * @module @agentbrain-harness/code-runtime-worker-thread
  */
 
@@ -81,7 +83,7 @@ const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/
  * byte-identical and the body slices back out with the model's own
  * line/column positions intact.
  */
-const STRIP_WRAP = { prefix: 'async function __dsh_program__() {\n', suffix: '\n}' } as const
+const STRIP_WRAP = { prefix: 'async function __abh_program__() {\n', suffix: '\n}' } as const
 
 /** One in-flight run's host-side state, tracked for disposal. */
 interface LiveRun {

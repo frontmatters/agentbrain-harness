@@ -13,6 +13,7 @@
 import { describe, expect, it } from 'vitest'
 import { Context } from '@agentbrain-harness/cordis'
 import { join, sep } from 'node:path'
+import { homedir } from 'node:os'
 import { createUserMessage, CallId } from '@agentbrain-harness/llm'
 import SystemPrompt, { renderPrompt } from '@agentbrain-harness/system-prompt'
 import ToolRuntime, { TOOL_ABORTED_BEFORE_DISPATCH, type ToolExecution, type ToolExecutionToken } from '@agentbrain-harness/tools'
@@ -22,6 +23,7 @@ import { MAX_TIMER_DELAY_MS } from '@agentbrain-harness/timeout'
 import { rgPath } from '@vscode/ripgrep'
 import { SpillLocator, SpillStore } from '@agentbrain-harness/spill'
 import type { SaveTextSpill, SpillRef } from '@agentbrain-harness/spill'
+import SandboxPolicyService from '@agentbrain-harness/sandbox-policy'
 import * as ToolFsSearch from '@agentbrain-harness/tool-fs-search'
 import {
   buildGlobCommand,
@@ -931,6 +933,28 @@ describe('grep results', () => {
       ],
     })
     expect(text(result)).toBe('Found 3 matches\n\na.ts\nLine 3: const x = 1\nLine 9: const y = 2\n\nb.ts\nLine 1: const z = 3')
+  })
+
+  it('fences an ownerless call by the deployment mode and judges a file that cannot be canonicalized by its literal path', async () => {
+    // rg reported the files, but they are gone by the time the filter runs:
+    // realpath fails, so the literal path decides. A key under ~/.ssh stays
+    // hidden (each of its matches, judged once per file); an ordinary file shows.
+    const { ctx, subprocess } = await setup()
+    await ctx.plugin(SandboxPolicyService, { mode: 'workspace-write', workspaceRoot: process.cwd() })
+    const key = join(homedir(), '.ssh', `abh-vanished-key-${process.pid}`)
+    subprocess.handler = () => runResult([
+      matchLine(key, 1, 'needle-key one'),
+      matchLine(key, 2, 'needle-key two'),
+      matchLine(`abh-vanished-note-${process.pid}.md`, 1, 'needle-note'),
+      '',
+    ].join('\n'))
+
+    const result = await call(ctx, 'grep', { pattern: 'needle' })
+
+    expect(result.isError).toBe(false)
+    if (result.isError) throw new Error('expected grep success')
+    expect(result.value).toEqual({ matches: [{ path: `abh-vanished-note-${process.pid}.md`, lineNumber: 1, line: 'needle-note' }] })
+    expect(text(result)).not.toContain('needle-key')
   })
 
   it('reports a single match in the singular', async () => {

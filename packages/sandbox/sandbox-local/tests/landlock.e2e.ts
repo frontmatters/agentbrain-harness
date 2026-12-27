@@ -18,8 +18,12 @@ import { LocalSandboxProvider } from '@agentbrain-harness/sandbox-local'
 
 const probe = spawnSync(launcherPath(), ['--probe'], { timeout: 5_000, encoding: 'utf8' })
 const landlockUsable = probe.status === 0
-/** The running kernel's enforcement level, from the launcher's probe report — every wrap below must carry exactly this. */
-const enforcement = /partially enforced/.test(probe.stdout ?? '') ? 'partial' : 'full'
+/**
+ * Every Landlock wrap reports `partial`, whatever the kernel ABI: an
+ * allow-list cannot express the shared secret-read and host-config-write
+ * deny lists (see `landlockProfileArgs`).
+ */
+const enforcement = 'partial'
 
 let ctx: Context | undefined
 const tempDirs: string[] = []
@@ -38,7 +42,7 @@ async function tempDir(base: string): Promise<string> {
 
 async function provider(): Promise<LocalSandboxProvider> {
   ctx = new Context()
-  await ctx.plugin(LocalSandboxProvider, {})
+  await ctx.plugin(LocalSandboxProvider, { allowLandlockWorkspaceWrite: true })
   const sandbox = ctx.sandbox as LocalSandboxProvider
   sandbox.internals = { probeBwrap: () => false }
   return sandbox

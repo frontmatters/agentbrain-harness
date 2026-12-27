@@ -60,7 +60,7 @@ async function composePrefix(ctx: Context): Promise<Message[]> {
 }
 
 async function withIsolatedSkillHomes<T>(run: () => Promise<T>): Promise<T> {
-  const oldDshHome = process.env.ABH_HOME
+  const oldAbhHome = process.env.ABH_HOME
   const oldAgentsHome = process.env.ABH_AGENTS_HOME
   const oldAgentBrainDir = process.env.AGENTBRAIN_DIR
   const home = await mkdtemp(join(tmpdir(), 'abh-acp-demo-default-skills-'))
@@ -70,10 +70,10 @@ async function withIsolatedSkillHomes<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run()
   } finally {
-    if (oldDshHome === undefined) {
+    if (oldAbhHome === undefined) {
       delete process.env.ABH_HOME
     } else {
-      process.env.ABH_HOME = oldDshHome
+      process.env.ABH_HOME = oldAbhHome
     }
     if (oldAgentsHome === undefined) {
       delete process.env.ABH_AGENTS_HOME

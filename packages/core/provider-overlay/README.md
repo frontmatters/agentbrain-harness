@@ -9,4 +9,4 @@ The section is keyed by provider id (the same id the sign-in flow and catalog ro
 ## Known Limitations and Deferred Work
 
 - The plugin only seeds and validates the section; it exposes no host-side service, because the sole consumer is the web client reading over the wire.
-- Brand marks are limited to the ids the client bundles (`openai`, `anthropic`, `xai`, `github`, `kimi`, `openrouter`); an overlay `logo` naming any other id falls back to a monogram.
+- Brand marks are limited to the ids the client bundles (`openai`, `anthropic`, `google`, `xai`, `github`, `kimi`, `openrouter`); an overlay `logo` naming any other id falls back to a monogram.

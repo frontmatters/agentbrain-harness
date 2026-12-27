@@ -1,7 +1,7 @@
 {
   "name": "@agentbrain-harness/session-reference",
   "description": "Cross-session snapshot references and durable untrusted model context (ctx.sessionReferenceResolver)",
-  "version": "0.1.0-rc.12",
+  "version": "0.1.2",
   "publishConfig": {
     "access": "public"
   },
@@ -50,28 +50,28 @@
   "license": "MIT",
   "dependencies": {
     "@agentbrain-harness/schemastery": "workspace:^",
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   },
   "peerDependencies": {
     "@agentbrain-harness/agent": "workspace:^",
     "@agentbrain-harness/compaction": "workspace:^",
+    "@agentbrain-harness/cordis": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",
     "@agentbrain-harness/llm": "workspace:^",
     "@agentbrain-harness/output-retention": "workspace:^",
     "@agentbrain-harness/session": "workspace:^",
     "@agentbrain-harness/session-query": "workspace:^",
-    "@agentbrain-harness/typert-protocol": "workspace:^",
-    "@agentbrain-harness/cordis": "workspace:^"
+    "@agentbrain-harness/typert-protocol": "workspace:^"
   },
   "devDependencies": {
     "@agentbrain-harness/agent": "workspace:^",
     "@agentbrain-harness/compaction": "workspace:^",
+    "@agentbrain-harness/cordis": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",
     "@agentbrain-harness/llm": "workspace:^",
     "@agentbrain-harness/output-retention": "workspace:^",
     "@agentbrain-harness/session": "workspace:^",
     "@agentbrain-harness/session-query": "workspace:^",
-    "@agentbrain-harness/typert-protocol": "workspace:^",
-    "@agentbrain-harness/cordis": "workspace:^"
+    "@agentbrain-harness/typert-protocol": "workspace:^"
   }
 }

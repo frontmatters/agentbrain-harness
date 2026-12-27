@@ -153,6 +153,16 @@
   background: var(--ab-web-alias-state-error-primary);
 }
 
+.credentialDotChecking {
+  background: var(--ab-web-alias-state-warn-primary);
+}
+
+/* Never probed (inactive route): a hollow dot, so no colour claims a result. */
+.credentialDotAvailable {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--ab-web-alias-label-caption);
+}
+
 .rowActions {
   display: inline-flex;
   align-items: center;

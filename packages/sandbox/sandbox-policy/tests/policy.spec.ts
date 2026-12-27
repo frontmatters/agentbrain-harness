@@ -5,13 +5,13 @@
  */
 
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join, resolve, sep } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { Context } from '@agentbrain-harness/cordis'
 import type { Agent } from '@agentbrain-harness/agent'
 import { Session, SessionId } from '@agentbrain-harness/session'
-import SandboxPolicyService, { SANDBOX_MODES, effectiveSandboxMode, setSandboxMode } from '@agentbrain-harness/sandbox-policy'
+import SandboxPolicyService, { SANDBOX_MODES, SANDBOX_POLICY_MESSAGES, effectiveSandboxMode, sandboxPolicyMessage, setSandboxMode } from '@agentbrain-harness/sandbox-policy'
 import SystemPrompt, { renderContextSnapshot, renderPrompt } from '@agentbrain-harness/system-prompt'
 
 async function mounted(config: { mode?: 'read-only' | 'workspace-write' | 'danger-full-access'; workspaceRoot?: string } = {}) {
@@ -226,5 +226,34 @@ describe('the sandbox/mode session kit', () => {
     const modeEvents = session.events.filter(e => e.type === 'sandbox/mode')
     expect(modeEvents).toHaveLength(1)
     expect(modeEvents[0]?.data).toEqual({ mode: 'danger-full-access' })
+  })
+})
+
+describe('the home-directory workspace warning', () => {
+  it('warns once per session whose workspace is the home directory, keyed and English', async () => {
+    const ctx = await mounted({ mode: 'workspace-write' })
+    const warn = vi.spyOn(ctx.logger, 'warn').mockImplementation(() => undefined)
+    const home = session('home-session', homedir())
+    ctx.sandboxPolicy.resolve({ session: home })
+    ctx.sandboxPolicy.resolve({ session: home })
+    ctx.sandboxPolicy.resolve({ session: home, mode: 'read-only' })
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn).toHaveBeenCalledWith(sandboxPolicyMessage('sandbox.workspace-is-home', { sessionId: 'home-session' }))
+    expect(warn.mock.calls[0]?.[0]).toContain('session home-session uses your home directory as its workspace')
+    ctx.sandboxPolicy.resolve({ session: session('second-home-session', homedir()) })
+    expect(warn).toHaveBeenCalledTimes(2)
+  })
+
+  it('stays silent for a project workspace and for agentless calls', async () => {
+    const ctx = await mounted({ mode: 'workspace-write', workspaceRoot: homedir() })
+    const warn = vi.spyOn(ctx.logger, 'warn').mockImplementation(() => undefined)
+    ctx.sandboxPolicy.resolve({ session: session('project', mkdtempSync(join(tmpdir(), 'abh-project-'))) })
+    ctx.sandboxPolicy.resolve()
+    expect(warn).not.toHaveBeenCalled()
+  })
+
+  it('leaves an unknown placeholder visible rather than rendering it empty', () => {
+    expect(sandboxPolicyMessage('sandbox.workspace-is-home', {})).toContain('{sessionId}')
+    expect(Object.keys(SANDBOX_POLICY_MESSAGES)).toEqual(['sandbox.workspace-is-home'])
   })
 })

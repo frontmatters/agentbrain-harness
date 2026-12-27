@@ -12,6 +12,7 @@ import SessionStore, { SessionId } from '@agentbrain-harness/session'
 import * as agentCore from '@agentbrain-harness/agent-spine-demo'
 import JsonlSessionPersistence from '@agentbrain-harness/session-persistence-jsonl'
 import * as LlmDeepSeek from '@agentbrain-harness/llm-deepseek'
+import * as LlmPiAi from '@agentbrain-harness/llm-pi-ai'
 import SubagentRuntime, { type SubagentResult, type SubagentRunEndInfo } from '@agentbrain-harness/subagent'
 import type { JsonRpcTransportPeer } from '@agentbrain-harness/sdk-protocol'
 import { HarnessSdkJsonRpcServer } from '../src/index.ts'
@@ -312,6 +313,56 @@ describe('HarnessSdkJsonRpcServer', () => {
 
       await vi.waitFor(() => { expect(llmServer.requests).toHaveLength(1) })
       await server.shutdown()
+    } finally {
+      await ctx.fiber.dispose()
+      await rm(storageDir, { recursive: true, force: true })
+    }
+  })
+
+  it('serves an unowned default route through the provider-neutral llm-pi-ai profile', { timeout: 15_000 }, async () => {
+    const storageDir = await mkdtemp(join(tmpdir(), 'abh-jsonrpc-default-route-'))
+    const llmServer = await mockCompletionServer()
+    vi.stubEnv('ABH_LLM_API_KEY', 'neutral-key')
+    vi.stubEnv('ABH_LLM_BASE_URL', llmServer.url)
+    const ctx = await makeHarness(storageDir)
+    try {
+      const server = new HarnessSdkJsonRpcServer(ctx, new FakeTransport())
+
+      await server.initialize({ cwd: storageDir, provider: 'default', model: 'neutral-model' })
+      expect(ctx.llm.listProviders().map(entry => entry.id)).toContain('default')
+      await server.prompt({
+        sessionId: 'neutral',
+        contentBlocks: [{ type: 'text', text: 'hello' }],
+      })
+
+      await vi.waitFor(() => { expect(llmServer.requests).toHaveLength(1) })
+      expect(llmServer.requests[0]).toMatchObject({ model: 'neutral-model' })
+      expect(llmServer.headers[0]?.authorization).toBe('Bearer neutral-key')
+      await server.shutdown()
+    } finally {
+      await ctx.fiber.dispose()
+      await rm(storageDir, { recursive: true, force: true })
+    }
+  })
+
+  it('refuses the default route when the composition already mounts llm-pi-ai without declaring it', async () => {
+    const storageDir = await mkdtemp(join(tmpdir(), 'abh-jsonrpc-owned-pi-ai-'))
+    const ctx = await makeHarness(storageDir)
+    try {
+      await ctx.plugin(LlmPiAi, {
+        providers: {
+          catalog: { api: 'openai-completions', baseURL: 'http://127.0.0.1:9/v1', apiKeyEnv: 'ABH_LLM_API_KEY', models: [{ id: 'catalog-model' }] },
+        },
+      })
+      const server = new HarnessSdkJsonRpcServer(ctx, new FakeTransport())
+
+      await expect(server.initialize({ cwd: storageDir, provider: 'default', model: 'neutral-model' })).rejects.toThrow(
+        'no adapter registered for provider "default"; the composition mounts llm-pi-ai, so declare a "default" route in its providers',
+      )
+      // No second llm-pi-ai instance was mounted for the route.
+      const providers = ctx.llm.listProviders().map(entry => entry.id)
+      expect(providers).toContain('catalog')
+      expect(providers).not.toContain('default')
     } finally {
       await ctx.fiber.dispose()
       await rm(storageDir, { recursive: true, force: true })

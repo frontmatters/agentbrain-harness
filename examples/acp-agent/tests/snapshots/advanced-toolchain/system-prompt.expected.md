@@ -61,7 +61,7 @@ Before creating, modifying, or repairing a Plugin, load the cordis-plugin-develo
 - pluginRunId identifies one activation attempt and connects its approval, Host/Client loading, private RPC, Run card, and errors.
 - currentPackageId is the most recent fully successful Package. Stopping, starting an update, or failing an update does not clear it.
 - nextPackageId is the target awaiting approval, being attempted, awaiting Client activation, or most recently failed.
-- A single check mark authorizes only the current Package; double check marks authorize future versions of the same Plugin. A grant remains in effect after a technical failure.
+- An approval authorizes exactly one Package, Host-only or not; every new Package, including a new version of an approved Plugin, needs its own approval. A grant remains in effect after a technical failure.
 - An update stops the old Run before starting the target Package. Failure does not automatically restart the old version; retry next with update or roll back to current with run.
 
 When the user enters @pluginId, the system injects identity, the default base Package, version pointers, and runtime status, but not source code:
@@ -203,7 +203,7 @@ interface ToolArgsMap {
     /** Exact immutable Package ID owned by pluginId; when specified, source and diagnostics are returned. */
     packageId?: string;
   } & Record<string, JsonValue>;
-  /** Activate one exact Package of a dynamic Plugin. Use mode:"run" for the first activation, restarting currentPackageId, or rollback. When current exists, use mode:"update" to switch to a different Package, even if the Plugin is currently stopped. An unauthorized Client Package creates an approval request and returns awaiting-approval; an authorized Package returns starting and continues asynchronously in the browser. Neither result waits for the final outcome inside the Tool. currentPackageId changes only after complete success; on failure, the old current and target next remain. Asynchronous success, rejection, or technical failure is reported through state and steering. After a technical failure, read diagnostics with cordis_inspect_self, correct the same Plugin, and retry autonomously. Do not request approval again after the user rejects it. */
+  /** Activate one exact Package of a dynamic Plugin. Use mode:"run" for the first activation, restarting currentPackageId, or rollback. When current exists, use mode:"update" to switch to a different Package, even if the Plugin is currently stopped. A Package the user has not approved, Host-only or not, creates an approval request and returns awaiting-approval; an approved Package returns starting and continues asynchronously through the browser. Neither result waits for the final outcome inside the Tool. currentPackageId changes only after complete success; on failure, the old current and target next remain. Asynchronous success, rejection, or technical failure is reported through state and steering. After a technical failure, read diagnostics with cordis_inspect_self, correct the same Plugin, and retry autonomously. Do not request approval again after the user rejects it. */
   cordis_run: {
     /** Stable Plugin ID returned by cordis_define. */
     pluginId: string;

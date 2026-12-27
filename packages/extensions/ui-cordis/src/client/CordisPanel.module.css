@@ -229,6 +229,7 @@
 
 .rowDetail {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   min-height: 28px;
@@ -256,7 +257,9 @@
 }
 
 .rowPurpose {
-  flex: 1;
+  /* Grows on one line with the actions; when both do not fit, the actions
+     wrap onto their own line below (the approval buttons carry text). */
+  flex: 1 1 140px;
   min-width: 0;
   overflow: hidden;
   font-size: 12px;
@@ -277,6 +280,37 @@
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+/* An awaiting row gives its decision a line of its own, so the purpose
+   keeps the full row width and is read before allowing. */
+.rowActionsApproval {
+  flex: 1 1 100%;
+  justify-content: flex-end;
+}
+
+/* Awaiting-approval decision: two labelled buttons (Button primitive,
+   primary + outline). Compact on desktop, 44px touch targets on phones and
+   coarse pointers; the pair may wrap when the panel is very narrow. */
+.approvalActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.approvalActions .approvalButton {
+  white-space: nowrap;
+}
+
+@media (max-width: 680px), (pointer: coarse) {
+  .approvalActions .approvalButton {
+    height: 44px;
+    padding: 0 16px;
+    border-radius: 22px;
+    font-size: 14px;
+    line-height: 22px;
+  }
 }
 
 .transition {
@@ -344,25 +378,4 @@
 .actionButton:disabled {
   opacity: 0.4;
   cursor: default;
-}
-
-.doubleCheck {
-  position: relative;
-  display: inline-block;
-  width: 17px;
-  height: 14px;
-}
-
-.doubleCheck svg {
-  position: absolute;
-  top: 1px;
-}
-
-.doubleCheck svg:first-child {
-  left: 0;
-  opacity: 0.7;
-}
-
-.doubleCheck svg:last-child {
-  left: 5px;
 }

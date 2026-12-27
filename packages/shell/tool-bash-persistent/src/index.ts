@@ -78,7 +78,7 @@ function wrapCommand(command: string, marker: CommandMarkers): string {
   // Keep the wrapper on one physical line. An interactive bash prints PS2 for
   // embedded newlines before executing the buffer, which would leak terminal
   // prompts and marker source text into the model-facing result.
-  return `printf '%s\\n' ${quoteForBash(marker.start)}; eval -- ${quoteForBash(command)}; __dsh_persistent_bash_status=$?; printf '%s%s\\n' ${quoteForBash(marker.end)} "$__dsh_persistent_bash_status"`
+  return `printf '%s\\n' ${quoteForBash(marker.start)}; eval -- ${quoteForBash(command)}; __abh_persistent_bash_status=$?; printf '%s%s\\n' ${quoteForBash(marker.end)} "$__abh_persistent_bash_status"`
 }
 
 function trimTrailingNewline(text: string): string {
@@ -262,10 +262,12 @@ function persistentShells(ctx: Context, config: ResolvedConfig): PersistentShell
             live.delete(owner)
           }, 'tool-bash-persistent owner cache cleanup')
         }
-        // Echo suppression only: the prompt stays the backend's own, so the
-        // backend's prompt-based readiness detection keeps working.
+        // Suppress input echo and history expansion, which would otherwise
+        // rewrite `!` sequences or discard the whole wrapper line before bash
+        // parses it. The prompt stays the backend's own, so the backend's
+        // prompt-based readiness detection keeps working.
         const setup = ctx.terminals.startSend(owner, spawned.sessionId, {
-          text: 'stty -echo',
+          text: 'stty -echo; set +H',
           submit: true,
           signal: combinedSignal,
         })

@@ -5,3 +5,13 @@
   overflow: hidden;
   white-space: nowrap;
 }
+
+/* Rail state: the label stays as the trigger's accessible name, off screen. */
+.hiddenLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

@@ -1,7 +1,8 @@
 // Web e2e scenario: a Code Mode round trip. The scaffold boots the SAME
 // shipped tree with the tools row patched to mode: code (the run_code-only
 // wire), a real chromium sends a prompt engineered to elicit one run_code
-// program with several sub-calls, and the UI must render the code-variant
+// program with several sub-calls, the user allows that program once in the
+// approval panel (run_code asks outside danger-full-access), and the UI must render the code-variant
 // parent row with its always-visible nested sub-rows — each sub-row the same
 // component a native call renders through — plus details-panel resolution for
 // a clicked sub-row. Drive steps wait only on generic completion
@@ -46,7 +47,7 @@ describe('web e2e: Code Mode round renders nested sub-calls', () => {
     browser = await chromium.launch()
     page = await newEnglishPage(browser)
     tripwire = watchConsole(page)
-    await page.goto(scaffold.baseUrl, { waitUntil: 'load' })
+    await page.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })
     await page.waitForSelector('[class*="frame"]', { timeout: 30_000 })
     // Fresh world: connect a Workspace so the composer scenarios start live.
     await connectFreshWorkspace(page, scaffold.workspaceCwd)
@@ -68,6 +69,12 @@ describe('web e2e: Code Mode round renders nested sub-calls', () => {
     const settled = scaffold.whenTurnSettled()
     await input.fill(PROMPT)
     await input.press('Enter')
+    // The shipped tree runs workspace-write + ask, and run_code evaluates in
+    // the host process outside that sandbox, so the program waits for the
+    // user. The panel is a stable waiting state (it stays until answered).
+    const approval = page.locator('[data-approval-key]')
+    await approval.waitFor({ timeout: MODE === 'record' ? 180_000 : 60_000 })
+    await approval.getByRole('button', { name: 'Allow once' }).click()
     const sessionId = await settled
     if (MODE === 'record') {
       await recordFixture(scaffold, sessionId, FIXTURE)
@@ -75,6 +82,11 @@ describe('web e2e: Code Mode round renders nested sub-calls', () => {
   }, 200_000)
 
   it.skipIf(MODE === 'record')('the durable log carries run_code with full-content sub-dispatches', () => {
+    // The program ran only after the user allowed it once.
+    const asked = sessionEvents.filter(event => (event.type as string) === 'approval/asked')
+    expect(asked.map(event => (event.data as { toolName: string }).toolName)).toEqual(['run_code'])
+    expect(JSON.stringify(sessionEvents.filter(event => (event.type as string) === 'approval/decided').at(-1)))
+      .toContain('allowed-once')
     // Wire discipline: code mode collapsed the call surface to run_code.
     const calls = sessionEvents.filter(event => event.type === 'tool/call')
     expect(calls.length).toBeGreaterThanOrEqual(1)

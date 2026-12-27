@@ -85,7 +85,10 @@ describe('parent-only override inheritance snapshot', () => {
         const logs = await Promise.all(files.map(async file => readFile(join(sessionsDir, file), 'utf8')))
         const headerOf = (content: string): Record<string, unknown> =>
           JSON.parse(content.split('\n')[0] ?? '{}') as Record<string, unknown>
-        const parent = logs.find(content => content.includes('"subagent-inheritance-parent"'))
+        // The child's header names the parent as parentSession, so the parent is
+        // the log without one; readdir order differs between file systems.
+        const parent = logs.find(content => typeof headerOf(content).parentSession !== 'string'
+          && content.includes('"subagent-inheritance-parent"'))
         const child = logs.find(content => typeof headerOf(content).parentSession === 'string')
         if (parent === undefined || child === undefined) throw new Error('missing persisted parent or child log')
 

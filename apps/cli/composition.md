@@ -8,168 +8,168 @@ The abh-base bundle patch every profile applies first; mode bundles (abh-web-app
 ```mermaid
 flowchart LR
   cfg["packages/bundle/base/cordis.patch.yml<br/>cordis.yml"]
-  plugin_dsh_base_timer["timer<br/>@agentbrain-harness/cordis-plugin-timer"]
-  cfg --> plugin_dsh_base_timer
-  plugin_dsh_base_hmr["hmr<br/>@agentbrain-harness/cordis-plugin-hmr"]
-  cfg --> plugin_dsh_base_hmr
-  plugin_dsh_base_llm["llm<br/>@agentbrain-harness/llm"]
-  cfg --> plugin_dsh_base_llm
-  plugin_dsh_base_session["session<br/>@agentbrain-harness/session"]
-  cfg --> plugin_dsh_base_session
-  plugin_dsh_base_typert["typert<br/>@agentbrain-harness/typert-registry"]
-  cfg --> plugin_dsh_base_typert
-  plugin_dsh_base_typert_loader["typert-loader<br/>@agentbrain-harness/typert-loader"]
-  cfg --> plugin_dsh_base_typert_loader
-  plugin_dsh_base_typert_gateway["typert-gateway<br/>@agentbrain-harness/api-gateway"]
-  cfg --> plugin_dsh_base_typert_gateway
-  plugin_dsh_base_session_title["session-title<br/>@agentbrain-harness/session-title"]
-  cfg --> plugin_dsh_base_session_title
-  plugin_dsh_base_session_title_llm["session-title-llm<br/>@agentbrain-harness/session-title-first-prompt-llm"]
-  cfg --> plugin_dsh_base_session_title_llm
-  plugin_dsh_base_user_questions["user-questions<br/>@agentbrain-harness/user-questions"]
-  cfg --> plugin_dsh_base_user_questions
-  plugin_dsh_base_agent["agent<br/>@agentbrain-harness/agent"]
-  cfg --> plugin_dsh_base_agent
-  plugin_dsh_base_agent_default_model["agent-default-model<br/>@agentbrain-harness/agent-default-model"]
-  cfg --> plugin_dsh_base_agent_default_model
-  plugin_dsh_base_jobs["jobs<br/>@agentbrain-harness/jobs-local"]
-  cfg --> plugin_dsh_base_jobs
-  plugin_dsh_base_llm_retry["llm-retry<br/>@agentbrain-harness/llm-retry"]
-  cfg --> plugin_dsh_base_llm_retry
-  plugin_dsh_base_settings["settings<br/>@agentbrain-harness/settings-file"]
-  cfg --> plugin_dsh_base_settings
-  plugin_dsh_base_credentials["credentials<br/>@agentbrain-harness/credentials-local"]
-  cfg --> plugin_dsh_base_credentials
-  plugin_dsh_base_authorization["authorization<br/>@agentbrain-harness/authorization"]
-  cfg --> plugin_dsh_base_authorization
-  plugin_dsh_base_llm_pi_ai["llm-pi-ai<br/>@agentbrain-harness/llm-pi-ai"]
-  cfg --> plugin_dsh_base_llm_pi_ai
-  plugin_dsh_base_provider_overlay["provider-overlay<br/>@agentbrain-harness/provider-overlay"]
-  cfg --> plugin_dsh_base_provider_overlay
-  plugin_dsh_base_session_persistence_jsonl["session-persistence-jsonl<br/>@agentbrain-harness/session-persistence-jsonl"]
-  cfg --> plugin_dsh_base_session_persistence_jsonl
-  plugin_dsh_base_attachment_local["attachment-local<br/>@agentbrain-harness/attachment-local"]
-  cfg --> plugin_dsh_base_attachment_local
-  plugin_dsh_base_session_query_sqlite["session-query-sqlite<br/>@agentbrain-harness/session-query-sqlite"]
-  cfg --> plugin_dsh_base_session_query_sqlite
-  plugin_dsh_base_session_projection["session-projection<br/>@agentbrain-harness/session-projection"]
-  cfg --> plugin_dsh_base_session_projection
-  plugin_dsh_base_session_telemetry_otel["session-telemetry-otel<br/>@agentbrain-harness/session-telemetry-otel"]
-  cfg --> plugin_dsh_base_session_telemetry_otel
-  plugin_dsh_base_subprocess["subprocess<br/>@agentbrain-harness/subprocess-local"]
-  cfg --> plugin_dsh_base_subprocess
-  plugin_dsh_base_sandbox["sandbox<br/>@agentbrain-harness/sandbox-local"]
-  cfg --> plugin_dsh_base_sandbox
-  plugin_dsh_base_sandbox_policy["sandbox-policy<br/>@agentbrain-harness/sandbox-policy"]
-  cfg --> plugin_dsh_base_sandbox_policy
-  plugin_dsh_base_bash_sandbox["bash-sandbox<br/>@agentbrain-harness/bash-sandbox"]
-  cfg --> plugin_dsh_base_bash_sandbox
-  plugin_dsh_base_pwsh_sandbox["pwsh-sandbox<br/>@agentbrain-harness/pwsh-sandbox"]
-  cfg --> plugin_dsh_base_pwsh_sandbox
-  plugin_dsh_base_approval["approval<br/>@agentbrain-harness/user-approval"]
-  cfg --> plugin_dsh_base_approval
-  plugin_dsh_base_permission["permission<br/>@agentbrain-harness/permission-presets"]
-  cfg --> plugin_dsh_base_permission
-  plugin_dsh_base_shell_env["shell-env<br/>@agentbrain-harness/shell-env"]
-  cfg --> plugin_dsh_base_shell_env
-  plugin_dsh_base_tool_bash["tool-bash<br/>@agentbrain-harness/tool-bash"]
-  cfg --> plugin_dsh_base_tool_bash
-  plugin_dsh_base_tool_pwsh["tool-pwsh<br/>@agentbrain-harness/tool-pwsh"]
-  cfg --> plugin_dsh_base_tool_pwsh
-  plugin_dsh_base_tool_jobs["tool-jobs<br/>@agentbrain-harness/tool-jobs"]
-  cfg --> plugin_dsh_base_tool_jobs
-  plugin_dsh_base_fs_observation_policy["fs-observation-policy<br/>@agentbrain-harness/fs-observation-policy"]
-  cfg --> plugin_dsh_base_fs_observation_policy
-  plugin_dsh_base_tool_fs["tool-fs<br/>@agentbrain-harness/tool-fs"]
-  cfg --> plugin_dsh_base_tool_fs
-  plugin_dsh_base_tool_fs_search["tool-fs-search<br/>@agentbrain-harness/tool-fs-search"]
-  cfg --> plugin_dsh_base_tool_fs_search
-  plugin_dsh_base_agent_instructions["agent-instructions<br/>@agentbrain-harness/agent-instructions"]
-  cfg --> plugin_dsh_base_agent_instructions
-  plugin_dsh_base_agentbrain_memory["agentbrain-memory<br/>@agentbrain-harness/agentbrain-memory"]
-  cfg --> plugin_dsh_base_agentbrain_memory
-  plugin_dsh_base_agentbrain_context["agentbrain-context<br/>@agentbrain-harness/agentbrain-context"]
-  cfg --> plugin_dsh_base_agentbrain_context
-  plugin_dsh_base_skill["skill<br/>@agentbrain-harness/skill"]
-  cfg --> plugin_dsh_base_skill
-  plugin_dsh_base_skill_filesystem["skill-filesystem<br/>@agentbrain-harness/skill-filesystem"]
-  cfg --> plugin_dsh_base_skill_filesystem
-  plugin_dsh_base_skill_badge["skill-badge<br/>@agentbrain-harness/skill-badge"]
-  cfg --> plugin_dsh_base_skill_badge
-  plugin_dsh_base_tool_skill["tool-skill<br/>@agentbrain-harness/tool-skill"]
-  cfg --> plugin_dsh_base_tool_skill
-  plugin_dsh_base_commands["commands<br/>@agentbrain-harness/commands"]
-  cfg --> plugin_dsh_base_commands
-  plugin_dsh_base_agentbrain_commands["agentbrain-commands<br/>@agentbrain-harness/agentbrain-commands"]
-  cfg --> plugin_dsh_base_agentbrain_commands
-  plugin_dsh_base_command_feedback["command-feedback<br/>@agentbrain-harness/command-feedback"]
-  cfg --> plugin_dsh_base_command_feedback
-  plugin_dsh_base_goal["goal<br/>@agentbrain-harness/goal"]
-  cfg --> plugin_dsh_base_goal
-  plugin_dsh_base_goal_round_driver["goal-round-driver<br/>@agentbrain-harness/goal-round-driver"]
-  cfg --> plugin_dsh_base_goal_round_driver
-  plugin_dsh_base_command_goal["command-goal<br/>@agentbrain-harness/command-goal"]
-  cfg --> plugin_dsh_base_command_goal
-  plugin_dsh_base_plan_mode["plan-mode<br/>@agentbrain-harness/plan-mode"]
-  cfg --> plugin_dsh_base_plan_mode
-  plugin_dsh_base_token_meter["token-meter<br/>@agentbrain-harness/token-meter"]
-  cfg --> plugin_dsh_base_token_meter
-  plugin_dsh_base_compaction_basic["compaction-basic<br/>@agentbrain-harness/compaction-basic"]
-  cfg --> plugin_dsh_base_compaction_basic
-  plugin_dsh_base_command_compact["command-compact<br/>@agentbrain-harness/command-compact"]
-  cfg --> plugin_dsh_base_command_compact
-  plugin_dsh_base_subagent["subagent<br/>@agentbrain-harness/subagent"]
-  cfg --> plugin_dsh_base_subagent
-  plugin_dsh_base_subagent_spawn_in_process["subagent-spawn-in-process<br/>@agentbrain-harness/subagent-spawn-in-process"]
-  cfg --> plugin_dsh_base_subagent_spawn_in_process
-  plugin_dsh_base_subagent_fork_in_process["subagent-fork-in-process<br/>@agentbrain-harness/subagent-fork-in-process"]
-  cfg --> plugin_dsh_base_subagent_fork_in_process
-  plugin_dsh_base_tool_subagent_control["tool-subagent-control<br/>@agentbrain-harness/tool-subagent-control"]
-  cfg --> plugin_dsh_base_tool_subagent_control
-  plugin_dsh_base_tool_subagent_list_agents["tool-subagent-list-agents<br/>@agentbrain-harness/tool-subagent-control/list-agents"]
-  cfg --> plugin_dsh_base_tool_subagent_list_agents
-  plugin_dsh_base_tool_subagent["tool-subagent<br/>@agentbrain-harness/tool-subagent"]
-  cfg --> plugin_dsh_base_tool_subagent
-  plugin_dsh_base_tool_subagent_fork["tool-subagent-fork<br/>@agentbrain-harness/tool-subagent"]
-  cfg --> plugin_dsh_base_tool_subagent_fork
-  plugin_dsh_base_tool_subagent_report["tool-subagent-report<br/>@agentbrain-harness/tool-subagent-report"]
-  cfg --> plugin_dsh_base_tool_subagent_report
-  plugin_dsh_base_workflow_worker_thread["workflow-worker-thread<br/>@agentbrain-harness/workflow-worker-thread"]
-  cfg --> plugin_dsh_base_workflow_worker_thread
-  plugin_dsh_base_tool_workflow["tool-workflow<br/>@agentbrain-harness/tool-workflow"]
-  cfg --> plugin_dsh_base_tool_workflow
-  plugin_dsh_base_timeout_policy["timeout-policy<br/>@agentbrain-harness/tool-call-timeout-policy"]
-  cfg --> plugin_dsh_base_timeout_policy
-  plugin_dsh_base_spill_local["spill-local<br/>@agentbrain-harness/spill-local"]
-  cfg --> plugin_dsh_base_spill_local
-  plugin_dsh_base_spill_policy["spill-policy<br/>@agentbrain-harness/spill-policy"]
-  cfg --> plugin_dsh_base_spill_policy
-  plugin_dsh_base_session_checkpoint_policy["session-checkpoint-policy<br/>@agentbrain-harness/session-checkpoint-policy"]
-  cfg --> plugin_dsh_base_session_checkpoint_policy
-  plugin_dsh_base_tool_result_pruner["tool-result-pruner<br/>@agentbrain-harness/compaction-tool-result-pruner"]
-  cfg --> plugin_dsh_base_tool_result_pruner
-  plugin_dsh_base_tool_todo["tool-todo<br/>@agentbrain-harness/tool-todo"]
-  cfg --> plugin_dsh_base_tool_todo
-  plugin_dsh_base_tool_goal["tool-goal<br/>@agentbrain-harness/tool-goal"]
-  cfg --> plugin_dsh_base_tool_goal
-  plugin_dsh_base_tool_ralph["tool-ralph<br/>@agentbrain-harness/tool-ralph"]
-  cfg --> plugin_dsh_base_tool_ralph
-  plugin_dsh_base_tool_str_replace_editor["tool-str-replace-editor<br/>@agentbrain-harness/tool-str-replace-editor"]
-  cfg --> plugin_dsh_base_tool_str_replace_editor
-  plugin_dsh_base_repeat_tool_reminder["repeat-tool-reminder<br/>@agentbrain-harness/repeat-tool-reminder"]
-  cfg --> plugin_dsh_base_repeat_tool_reminder
-  plugin_dsh_base_web["web<br/>@agentbrain-harness/web"]
-  cfg --> plugin_dsh_base_web
-  plugin_dsh_base_tool_web["tool-web<br/>@agentbrain-harness/tool-web"]
-  cfg --> plugin_dsh_base_tool_web
-  plugin_dsh_base_tools["tools<br/>@agentbrain-harness/tools"]
-  cfg --> plugin_dsh_base_tools
-  plugin_dsh_base_system_prompt["system-prompt<br/>@agentbrain-harness/system-prompt"]
-  cfg --> plugin_dsh_base_system_prompt
-  plugin_dsh_base_agent_loop["agent-loop<br/>@agentbrain-harness/agent-loop"]
-  cfg --> plugin_dsh_base_agent_loop
-  plugin_dsh_base_fs_sandbox["fs-sandbox<br/>@agentbrain-harness/fs-sandbox"]
-  cfg --> plugin_dsh_base_fs_sandbox
+  plugin_abh_base_timer["timer<br/>@agentbrain-harness/cordis-plugin-timer"]
+  cfg --> plugin_abh_base_timer
+  plugin_abh_base_hmr["hmr<br/>@agentbrain-harness/cordis-plugin-hmr"]
+  cfg --> plugin_abh_base_hmr
+  plugin_abh_base_llm["llm<br/>@agentbrain-harness/llm"]
+  cfg --> plugin_abh_base_llm
+  plugin_abh_base_session["session<br/>@agentbrain-harness/session"]
+  cfg --> plugin_abh_base_session
+  plugin_abh_base_typert["typert<br/>@agentbrain-harness/typert-registry"]
+  cfg --> plugin_abh_base_typert
+  plugin_abh_base_typert_loader["typert-loader<br/>@agentbrain-harness/typert-loader"]
+  cfg --> plugin_abh_base_typert_loader
+  plugin_abh_base_typert_gateway["typert-gateway<br/>@agentbrain-harness/api-gateway"]
+  cfg --> plugin_abh_base_typert_gateway
+  plugin_abh_base_session_title["session-title<br/>@agentbrain-harness/session-title"]
+  cfg --> plugin_abh_base_session_title
+  plugin_abh_base_session_title_llm["session-title-llm<br/>@agentbrain-harness/session-title-first-prompt-llm"]
+  cfg --> plugin_abh_base_session_title_llm
+  plugin_abh_base_user_questions["user-questions<br/>@agentbrain-harness/user-questions"]
+  cfg --> plugin_abh_base_user_questions
+  plugin_abh_base_agent["agent<br/>@agentbrain-harness/agent"]
+  cfg --> plugin_abh_base_agent
+  plugin_abh_base_agent_default_model["agent-default-model<br/>@agentbrain-harness/agent-default-model"]
+  cfg --> plugin_abh_base_agent_default_model
+  plugin_abh_base_jobs["jobs<br/>@agentbrain-harness/jobs-local"]
+  cfg --> plugin_abh_base_jobs
+  plugin_abh_base_llm_retry["llm-retry<br/>@agentbrain-harness/llm-retry"]
+  cfg --> plugin_abh_base_llm_retry
+  plugin_abh_base_settings["settings<br/>@agentbrain-harness/settings-file"]
+  cfg --> plugin_abh_base_settings
+  plugin_abh_base_credentials["credentials<br/>@agentbrain-harness/credentials-local"]
+  cfg --> plugin_abh_base_credentials
+  plugin_abh_base_authorization["authorization<br/>@agentbrain-harness/authorization"]
+  cfg --> plugin_abh_base_authorization
+  plugin_abh_base_llm_pi_ai["llm-pi-ai<br/>@agentbrain-harness/llm-pi-ai"]
+  cfg --> plugin_abh_base_llm_pi_ai
+  plugin_abh_base_provider_overlay["provider-overlay<br/>@agentbrain-harness/provider-overlay"]
+  cfg --> plugin_abh_base_provider_overlay
+  plugin_abh_base_session_persistence_jsonl["session-persistence-jsonl<br/>@agentbrain-harness/session-persistence-jsonl"]
+  cfg --> plugin_abh_base_session_persistence_jsonl
+  plugin_abh_base_attachment_local["attachment-local<br/>@agentbrain-harness/attachment-local"]
+  cfg --> plugin_abh_base_attachment_local
+  plugin_abh_base_session_query_sqlite["session-query-sqlite<br/>@agentbrain-harness/session-query-sqlite"]
+  cfg --> plugin_abh_base_session_query_sqlite
+  plugin_abh_base_session_projection["session-projection<br/>@agentbrain-harness/session-projection"]
+  cfg --> plugin_abh_base_session_projection
+  plugin_abh_base_session_telemetry_otel["session-telemetry-otel<br/>@agentbrain-harness/session-telemetry-otel"]
+  cfg --> plugin_abh_base_session_telemetry_otel
+  plugin_abh_base_subprocess["subprocess<br/>@agentbrain-harness/subprocess-local"]
+  cfg --> plugin_abh_base_subprocess
+  plugin_abh_base_sandbox["sandbox<br/>@agentbrain-harness/sandbox-local"]
+  cfg --> plugin_abh_base_sandbox
+  plugin_abh_base_sandbox_policy["sandbox-policy<br/>@agentbrain-harness/sandbox-policy"]
+  cfg --> plugin_abh_base_sandbox_policy
+  plugin_abh_base_bash_sandbox["bash-sandbox<br/>@agentbrain-harness/bash-sandbox"]
+  cfg --> plugin_abh_base_bash_sandbox
+  plugin_abh_base_pwsh_sandbox["pwsh-sandbox<br/>@agentbrain-harness/pwsh-sandbox"]
+  cfg --> plugin_abh_base_pwsh_sandbox
+  plugin_abh_base_approval["approval<br/>@agentbrain-harness/user-approval"]
+  cfg --> plugin_abh_base_approval
+  plugin_abh_base_permission["permission<br/>@agentbrain-harness/permission-presets"]
+  cfg --> plugin_abh_base_permission
+  plugin_abh_base_shell_env["shell-env<br/>@agentbrain-harness/shell-env"]
+  cfg --> plugin_abh_base_shell_env
+  plugin_abh_base_tool_bash["tool-bash<br/>@agentbrain-harness/tool-bash"]
+  cfg --> plugin_abh_base_tool_bash
+  plugin_abh_base_tool_pwsh["tool-pwsh<br/>@agentbrain-harness/tool-pwsh"]
+  cfg --> plugin_abh_base_tool_pwsh
+  plugin_abh_base_tool_jobs["tool-jobs<br/>@agentbrain-harness/tool-jobs"]
+  cfg --> plugin_abh_base_tool_jobs
+  plugin_abh_base_fs_observation_policy["fs-observation-policy<br/>@agentbrain-harness/fs-observation-policy"]
+  cfg --> plugin_abh_base_fs_observation_policy
+  plugin_abh_base_tool_fs["tool-fs<br/>@agentbrain-harness/tool-fs"]
+  cfg --> plugin_abh_base_tool_fs
+  plugin_abh_base_tool_fs_search["tool-fs-search<br/>@agentbrain-harness/tool-fs-search"]
+  cfg --> plugin_abh_base_tool_fs_search
+  plugin_abh_base_agent_instructions["agent-instructions<br/>@agentbrain-harness/agent-instructions"]
+  cfg --> plugin_abh_base_agent_instructions
+  plugin_abh_base_agentbrain_memory["agentbrain-memory<br/>@agentbrain-harness/agentbrain-memory"]
+  cfg --> plugin_abh_base_agentbrain_memory
+  plugin_abh_base_agentbrain_context["agentbrain-context<br/>@agentbrain-harness/agentbrain-context"]
+  cfg --> plugin_abh_base_agentbrain_context
+  plugin_abh_base_skill["skill<br/>@agentbrain-harness/skill"]
+  cfg --> plugin_abh_base_skill
+  plugin_abh_base_skill_filesystem["skill-filesystem<br/>@agentbrain-harness/skill-filesystem"]
+  cfg --> plugin_abh_base_skill_filesystem
+  plugin_abh_base_skill_badge["skill-badge<br/>@agentbrain-harness/skill-badge"]
+  cfg --> plugin_abh_base_skill_badge
+  plugin_abh_base_tool_skill["tool-skill<br/>@agentbrain-harness/tool-skill"]
+  cfg --> plugin_abh_base_tool_skill
+  plugin_abh_base_commands["commands<br/>@agentbrain-harness/commands"]
+  cfg --> plugin_abh_base_commands
+  plugin_abh_base_agentbrain_commands["agentbrain-commands<br/>@agentbrain-harness/agentbrain-commands"]
+  cfg --> plugin_abh_base_agentbrain_commands
+  plugin_abh_base_command_feedback["command-feedback<br/>@agentbrain-harness/command-feedback"]
+  cfg --> plugin_abh_base_command_feedback
+  plugin_abh_base_goal["goal<br/>@agentbrain-harness/goal"]
+  cfg --> plugin_abh_base_goal
+  plugin_abh_base_goal_round_driver["goal-round-driver<br/>@agentbrain-harness/goal-round-driver"]
+  cfg --> plugin_abh_base_goal_round_driver
+  plugin_abh_base_command_goal["command-goal<br/>@agentbrain-harness/command-goal"]
+  cfg --> plugin_abh_base_command_goal
+  plugin_abh_base_plan_mode["plan-mode<br/>@agentbrain-harness/plan-mode"]
+  cfg --> plugin_abh_base_plan_mode
+  plugin_abh_base_token_meter["token-meter<br/>@agentbrain-harness/token-meter"]
+  cfg --> plugin_abh_base_token_meter
+  plugin_abh_base_compaction_basic["compaction-basic<br/>@agentbrain-harness/compaction-basic"]
+  cfg --> plugin_abh_base_compaction_basic
+  plugin_abh_base_command_compact["command-compact<br/>@agentbrain-harness/command-compact"]
+  cfg --> plugin_abh_base_command_compact
+  plugin_abh_base_subagent["subagent<br/>@agentbrain-harness/subagent"]
+  cfg --> plugin_abh_base_subagent
+  plugin_abh_base_subagent_spawn_in_process["subagent-spawn-in-process<br/>@agentbrain-harness/subagent-spawn-in-process"]
+  cfg --> plugin_abh_base_subagent_spawn_in_process
+  plugin_abh_base_subagent_fork_in_process["subagent-fork-in-process<br/>@agentbrain-harness/subagent-fork-in-process"]
+  cfg --> plugin_abh_base_subagent_fork_in_process
+  plugin_abh_base_tool_subagent_control["tool-subagent-control<br/>@agentbrain-harness/tool-subagent-control"]
+  cfg --> plugin_abh_base_tool_subagent_control
+  plugin_abh_base_tool_subagent_list_agents["tool-subagent-list-agents<br/>@agentbrain-harness/tool-subagent-control/list-agents"]
+  cfg --> plugin_abh_base_tool_subagent_list_agents
+  plugin_abh_base_tool_subagent["tool-subagent<br/>@agentbrain-harness/tool-subagent"]
+  cfg --> plugin_abh_base_tool_subagent
+  plugin_abh_base_tool_subagent_fork["tool-subagent-fork<br/>@agentbrain-harness/tool-subagent"]
+  cfg --> plugin_abh_base_tool_subagent_fork
+  plugin_abh_base_tool_subagent_report["tool-subagent-report<br/>@agentbrain-harness/tool-subagent-report"]
+  cfg --> plugin_abh_base_tool_subagent_report
+  plugin_abh_base_workflow_worker_thread["workflow-worker-thread<br/>@agentbrain-harness/workflow-worker-thread"]
+  cfg --> plugin_abh_base_workflow_worker_thread
+  plugin_abh_base_tool_workflow["tool-workflow<br/>@agentbrain-harness/tool-workflow"]
+  cfg --> plugin_abh_base_tool_workflow
+  plugin_abh_base_timeout_policy["timeout-policy<br/>@agentbrain-harness/tool-call-timeout-policy"]
+  cfg --> plugin_abh_base_timeout_policy
+  plugin_abh_base_spill_local["spill-local<br/>@agentbrain-harness/spill-local"]
+  cfg --> plugin_abh_base_spill_local
+  plugin_abh_base_spill_policy["spill-policy<br/>@agentbrain-harness/spill-policy"]
+  cfg --> plugin_abh_base_spill_policy
+  plugin_abh_base_session_checkpoint_policy["session-checkpoint-policy<br/>@agentbrain-harness/session-checkpoint-policy"]
+  cfg --> plugin_abh_base_session_checkpoint_policy
+  plugin_abh_base_tool_result_pruner["tool-result-pruner<br/>@agentbrain-harness/compaction-tool-result-pruner"]
+  cfg --> plugin_abh_base_tool_result_pruner
+  plugin_abh_base_tool_todo["tool-todo<br/>@agentbrain-harness/tool-todo"]
+  cfg --> plugin_abh_base_tool_todo
+  plugin_abh_base_tool_goal["tool-goal<br/>@agentbrain-harness/tool-goal"]
+  cfg --> plugin_abh_base_tool_goal
+  plugin_abh_base_tool_ralph["tool-ralph<br/>@agentbrain-harness/tool-ralph"]
+  cfg --> plugin_abh_base_tool_ralph
+  plugin_abh_base_tool_str_replace_editor["tool-str-replace-editor<br/>@agentbrain-harness/tool-str-replace-editor"]
+  cfg --> plugin_abh_base_tool_str_replace_editor
+  plugin_abh_base_repeat_tool_reminder["repeat-tool-reminder<br/>@agentbrain-harness/repeat-tool-reminder"]
+  cfg --> plugin_abh_base_repeat_tool_reminder
+  plugin_abh_base_web["web<br/>@agentbrain-harness/web"]
+  cfg --> plugin_abh_base_web
+  plugin_abh_base_tool_web["tool-web<br/>@agentbrain-harness/tool-web"]
+  cfg --> plugin_abh_base_tool_web
+  plugin_abh_base_tools["tools<br/>@agentbrain-harness/tools"]
+  cfg --> plugin_abh_base_tools
+  plugin_abh_base_system_prompt["system-prompt<br/>@agentbrain-harness/system-prompt"]
+  cfg --> plugin_abh_base_system_prompt
+  plugin_abh_base_agent_loop["agent-loop<br/>@agentbrain-harness/agent-loop"]
+  cfg --> plugin_abh_base_agent_loop
+  plugin_abh_base_fs_sandbox["fs-sandbox<br/>@agentbrain-harness/fs-sandbox"]
+  cfg --> plugin_abh_base_fs_sandbox
 ```
 
 | Plugin id | Package / module |

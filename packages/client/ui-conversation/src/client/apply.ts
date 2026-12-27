@@ -27,6 +27,9 @@ import { ComposerSubmissionPolicy } from './input/submission-policy.ts'
 import { InputBar } from './skeleton/InputBar.tsx'
 import { EnterBehaviorRow } from './settings/EnterBehaviorRow.tsx'
 import type { EnterBehaviorRowInjected } from './settings/EnterBehaviorRow.tsx'
+import { TrustedImageHostsRow } from './settings/TrustedImageHostsRow.tsx'
+import type { TrustedImageHostsRowInjected } from './settings/TrustedImageHostsRow.tsx'
+import { TrustedImageHostsPreference } from './settings/trusted-image-hosts.ts'
 import { ChatView } from './chat/ChatView.tsx'
 import { StatsLine } from './chat/StatsLine.tsx'
 import { ApprovalPanel } from './skeleton/ApprovalPanel.tsx'
@@ -130,9 +133,13 @@ export function apply(ctx: Context): void {
 
   // Apply-time construction keeps store identity bound to this fiber.
   const chatStore = createChatStore()
-  const submissionPolicy = new ComposerSubmissionPolicy(
-    ctx.settingsScope.bind<ConversationSettings>({ namespace: CONVERSATION_SETTINGS_NAMESPACE }),
-  )
+  // One scope for the whole section: both preferences write through the same
+  // revision-fenced queue.
+  const conversationSettings = ctx.settingsScope.bind<ConversationSettings>({
+    namespace: CONVERSATION_SETTINGS_NAMESPACE,
+  })
+  const submissionPolicy = new ComposerSubmissionPolicy(conversationSettings)
+  const trustedImageHosts = new TrustedImageHostsPreference(conversationSettings)
 
   ctx.slots.inject('settings.general.item', () => ctx.slots.register({
     name: 'settings.general.item',
@@ -144,6 +151,18 @@ export function apply(ctx: Context): void {
       setBusyEnter: (behavior) => { submissionPolicy.setBusyEnter(behavior) },
     }),
   }, EnterBehaviorRow))
+
+  ctx.slots.inject('settings.general.item', () => ctx.slots.register({
+    name: 'settings.general.item',
+    id: 'trusted-image-hosts',
+    order: 30,
+    locale: NS,
+    inject: (): TrustedImageHostsRowInjected => ({
+      hooks: { trustedImageHosts: trustedImageHosts.hosts },
+      addTrustedImageHost: input => trustedImageHosts.add(input),
+      removeTrustedImageHost: (host) => { trustedImageHosts.remove(host) },
+    }),
+  }, TrustedImageHostsRow))
 
   // Chat semantic reader positions by session, surviving view switches and
   // width reflow when the tab ring remounts the view. Deliberately not
@@ -239,6 +258,7 @@ export function apply(ctx: Context): void {
   // session appears after a Workspace pick.
   slots.register({
     name: 'conversation.session',
+    locale: NS,
     children: {
       'conversation.view': { kind: 'list', scope: 'session' },
     },
@@ -246,6 +266,7 @@ export function apply(ctx: Context): void {
     inject: (sessionId: SessionId, _actions: BoundActions<typeof chatStore>): ConversationSessionInjected => {
       const conversation = concreteConversation(ctx)
       return {
+        hooks: { trustedImageHosts: trustedImageHosts.hosts },
         views,
         releaseSessionImages: (id) => { conversation.releaseSessionImages(id) },
         bindDraftMirror: write => inputHub.shell(sessionId).bindMirror(write),

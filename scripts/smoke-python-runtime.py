@@ -718,12 +718,12 @@ def main() -> None:
 
 
 def smoke_sdk_default(base_url: str) -> None:
-    from agentbrain_harness import DeepSeekHarness
+    from agentbrain_harness import AgentBrainHarness
 
     with tempfile.TemporaryDirectory(prefix="abh-sdk-default-") as temporary:
         root = Path(temporary).resolve()
         sessions = root / "sessions"
-        with DeepSeekHarness(
+        with AgentBrainHarness(
             provider="deepseek-official",
             model="smoke-model",
             cwd=str(root),
@@ -738,14 +738,14 @@ def smoke_sdk_default(base_url: str) -> None:
 
 
 def smoke_sdk_custom(base_url: str, executable: Path) -> None:
-    from agentbrain_harness import DeepSeekHarness
+    from agentbrain_harness import AgentBrainHarness
 
     with tempfile.TemporaryDirectory(prefix="abh-sdk-custom-") as temporary:
         root = Path(temporary).resolve()
         sessions = root / "sessions"
         cordis = root / "cordis.yml"
         cordis.write_text(CUSTOM_CORDIS)
-        with DeepSeekHarness(
+        with AgentBrainHarness(
             provider="deepseek-official",
             model="smoke-model",
             cwd=str(root),
@@ -767,7 +767,7 @@ def smoke_sdk_custom(base_url: str, executable: Path) -> None:
 
 def smoke_sdk_minimal(base_url: str, executable: Path, update_snapshots: bool) -> None:
     """Exercise the checked-in minimal composition through the packaged executable."""
-    from agentbrain_harness import DeepSeekHarness
+    from agentbrain_harness import AgentBrainHarness
 
     # One mock model serves every scenario of a run, so the snapshot takes this turn's slice.
     first_request = len(MockModelHandler.requests)
@@ -776,7 +776,7 @@ def smoke_sdk_minimal(base_url: str, executable: Path, update_snapshots: bool) -
         editor_path = root / "created.txt"
         prompt = f"{MINIMAL_PROMPT}\n{MINIMAL_EDITOR_PATH_PREFIX}{editor_path}"
         sessions = root / "sessions"
-        with DeepSeekHarness(
+        with AgentBrainHarness(
             provider="deepseek-official",
             model="smoke-model",
             cwd=str(root),
@@ -804,7 +804,7 @@ def smoke_sdk_minimal(base_url: str, executable: Path, update_snapshots: bool) -
 
 def smoke_sdk_fs_search(base_url: str, executable: Path) -> None:
     """Exercise real grep and glob spawns through the packaged executable."""
-    from agentbrain_harness import DeepSeekHarness
+    from agentbrain_harness import AgentBrainHarness
 
     with tempfile.TemporaryDirectory(prefix="abh-sdk-fs-search-") as temporary:
         root = Path(temporary).resolve()
@@ -812,7 +812,7 @@ def smoke_sdk_fs_search(base_url: str, executable: Path) -> None:
         sessions = root / "sessions"
         cordis = root / "cordis.yml"
         cordis.write_text(FS_SEARCH_CORDIS)
-        with DeepSeekHarness(
+        with AgentBrainHarness(
             provider="deepseek-official",
             model="smoke-model",
             cwd=str(root),
@@ -831,7 +831,7 @@ def smoke_sdk_fs_search(base_url: str, executable: Path) -> None:
 
 def smoke_sdk_mcp(base_url: str, executable: Path | None) -> None:
     """Discover and call an external stdio MCP tool through the packaged client."""
-    from agentbrain_harness import DeepSeekHarness
+    from agentbrain_harness import AgentBrainHarness
 
     with tempfile.TemporaryDirectory(prefix="abh-sdk-mcp-") as temporary:
         root = Path(temporary).resolve()
@@ -841,7 +841,7 @@ def smoke_sdk_mcp(base_url: str, executable: Path | None) -> None:
         cordis = root / "cordis.yml"
         cordis.write_text(mcp_cordis(server_script))
         discovery_log = server_script.with_suffix(".log")
-        with DeepSeekHarness(
+        with AgentBrainHarness(
             provider="deepseek-official",
             model="smoke-model",
             cwd=str(root),
@@ -866,14 +866,14 @@ def smoke_sdk_mcp(base_url: str, executable: Path | None) -> None:
 
 def smoke_sdk_snapshot(base_url: str, executable: Path, update_snapshots: bool) -> None:
     """Drive and compare the advanced SDK/executable behavioral snapshot."""
-    from agentbrain_harness import DeepSeekHarness
+    from agentbrain_harness import AgentBrainHarness
 
     with tempfile.TemporaryDirectory(prefix="abh-sdk-snapshot-") as temporary:
         root = Path(temporary).resolve()
         sessions = root / "sessions"
         cordis = root / "cordis.yml"
         cordis.write_text(CUSTOM_CORDIS)
-        with DeepSeekHarness(
+        with AgentBrainHarness(
             provider="deepseek-official",
             model="smoke-model",
             cwd=str(root),

@@ -6,7 +6,7 @@ File-backed [credentials](../credentials/README.md) provider: four layers, one h
 |---|---|---|---|
 | Inherited process environment | `env` | no | always |
 | `$ABH_HOME/.credentials.yaml` document | `file` | yes (`set`/`unset`) | over both `.env` layers |
-| `<invocation cwd>/.env` | `project-env` | not here | over the user `.env` |
+| `<invocation cwd>/.env` | `project-env` | not here | over the user `.env`; never provider configuration, which the launcher ignores in this file |
 | `$ABH_HOME/.env` | `user-env` | not here | otherwise |
 
 The launching environment wins because a per-run override (`DEEPSEEK_API_KEY=… abh`, a CI secret, a container `-e`) is operator intent for this run — and because it cannot be edited from inside, it must be *visibly* read-only: `describe()` reports `source: 'env', writable: false`, and `set`/`unset` reject instead of writing a change the reader would never see.

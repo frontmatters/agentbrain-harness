@@ -1,8 +1,8 @@
 /**
- * High-level run API over {@link HarnessClient}: `DeepSeekHarness` owns one
+ * High-level run API over {@link HarnessClient}: `AgentBrainHarness` owns one
  * runtime subprocess across many sessions; `HarnessSession.run` sends a
  * prompt and settles when the whole agent next becomes idle.
- * Mirrors the Python SDK's `DeepSeekHarness`/`Session` pair.
+ * Mirrors the Python SDK's `AgentBrainHarness`/`Session` pair.
  *
  * @module @agentbrain-harness/sdk-client/api
  */
@@ -11,7 +11,24 @@ import { randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
 import type { SessionEvent } from '@agentbrain-harness/session'
 import { HarnessClient, isRecord, SdkProtocolError } from './client.ts'
-import type { ContentBlock, DeepSeekHarnessOptions, HarnessClientOptions, HarnessNotification, RunResult } from './types.ts'
+import type { ContentBlock, AgentBrainHarnessOptions, HarnessClientOptions, HarnessNotification, RunResult } from './types.ts'
+
+/**
+ * Provider-neutral route, same as the base bundle's: a bring-your-own
+ * OpenAI-compatible endpoint the runtime configures from `ABH_LLM_BASE_URL`
+ * and `ABH_LLM_API_KEY`. No vendor is selected by default.
+ */
+const DEFAULT_PROVIDER = 'default'
+
+/**
+ * Model for the default route: `ABH_LLM_MODEL` when set and non-blank, else `gpt-5`,
+ * matching the base bundle.
+ * @returns the model id SDK-created agents use when none is given.
+ */
+function defaultModel(): string {
+  const configured = process.env.ABH_LLM_MODEL?.trim()
+  return configured === undefined || configured.length === 0 ? 'gpt-5' : configured
+}
 
 /**
  * Reusable SDK for running agentBrain Harness agent turns in a runtime
@@ -19,7 +36,7 @@ import type { ContentBlock, DeepSeekHarnessOptions, HarnessClientOptions, Harnes
  * this instance until {@link close}; always close (or `await using`) so the
  * child is reaped.
  */
-export class DeepSeekHarness implements AsyncDisposable {
+export class AgentBrainHarness implements AsyncDisposable {
   private clientInstance: HarnessClient
   private readonly launch: HarnessClientOptions
   private readonly cwd: string
@@ -30,15 +47,15 @@ export class DeepSeekHarness implements AsyncDisposable {
   private closed = false
 
   /** @param options - runtime launch spec plus the session route (cwd/provider/model). */
-  constructor(options: DeepSeekHarnessOptions) {
+  constructor(options: AgentBrainHarnessOptions) {
     this.launch = options.launch
     this.clientInstance = new HarnessClient(options.launch)
     // Absolute before the handshake: the child spawns relative to THIS
     // process's cwd, but the wire cwd is resolved again inside the child — a
     // relative value would double-resolve (e.g. `worker` → `worker/worker`).
     this.cwd = resolve(options.cwd ?? options.launch.cwd ?? process.cwd())
-    this.provider = options.provider ?? 'deepseek-official'
-    this.model = options.model ?? 'deepseek-v4-flash'
+    this.provider = options.provider ?? DEFAULT_PROVIDER
+    this.model = options.model ?? defaultModel()
     this.maxTokens = options.maxTokens
   }
 
@@ -118,6 +135,17 @@ export class DeepSeekHarness implements AsyncDisposable {
   }
 }
 
+/**
+ * Upstream name of {@link AgentBrainHarness}, kept because `0.1.0-rc.12` published it.
+ * @deprecated Use {@link AgentBrainHarness}; this alias is removed in a later release.
+ */
+export const DeepSeekHarness: typeof AgentBrainHarness = AgentBrainHarness // rebrand:keep
+/**
+ * Instance type of the deprecated class alias above, for annotations written against `0.1.0-rc.12`.
+ * @deprecated Use {@link AgentBrainHarness}.
+ */
+export type DeepSeekHarness = AgentBrainHarness // rebrand:keep
+
 /** Per-run options: target session and streaming observer. */
 export interface RunOptions {
   /** Session id to run on; omitted mints a fresh session per call. */
@@ -134,7 +162,7 @@ export class HarnessSession {
    * @param harness - the owning harness (supplies the client and handshake).
    * @param id - the wire session id this handle runs on.
    */
-  constructor(readonly harness: DeepSeekHarness, readonly id: string) {}
+  constructor(readonly harness: AgentBrainHarness, readonly id: string) {}
 
   /**
    * Queue one prompt, then observe the whole session through its next idle.

@@ -1,7 +1,7 @@
 {
   "name": "@agentbrain-harness/token-meter",
   "description": "Replay-aware token measurement service (ctx.tokenMeter) for the agentBrain Harness",
-  "version": "0.1.0-rc.12",
+  "version": "0.1.2",
   "publishConfig": {
     "access": "public"
   },
@@ -38,22 +38,22 @@
   "license": "MIT",
   "peerDependencies": {
     "@agentbrain-harness/compaction": "workspace:^",
+    "@agentbrain-harness/cordis": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",
     "@agentbrain-harness/llm": "workspace:^",
     "@agentbrain-harness/session": "workspace:^",
-    "@agentbrain-harness/session-projection": "workspace:^",
-    "@agentbrain-harness/cordis": "workspace:^"
+    "@agentbrain-harness/session-projection": "workspace:^"
   },
   "dependencies": {
     "@agentbrain-harness/schemastery": "workspace:^",
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@agentbrain-harness/compaction": "workspace:^",
+    "@agentbrain-harness/cordis": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",
     "@agentbrain-harness/llm": "workspace:^",
     "@agentbrain-harness/session": "workspace:^",
-    "@agentbrain-harness/session-projection": "workspace:^",
-    "@agentbrain-harness/cordis": "workspace:^"
+    "@agentbrain-harness/session-projection": "workspace:^"
   }
 }

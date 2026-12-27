@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { runNativeCommand } from '@agentbrain-harness/native-command'
 
 const node = process.execPath
@@ -11,6 +11,27 @@ describe('runNativeCommand', () => {
       new AbortController().signal,
     )
     expect(result).toEqual({ stdout: 'out✓', stderr: 'err' })
+  })
+
+  it('starts the child without provider credentials from the parent', async () => {
+    vi.stubEnv('OPENAI_API_KEY', 'sk-parent')
+    vi.stubEnv('ABH_LLM_API_KEY', 'sk-harness')
+    vi.stubEnv('ABH_LLM_MODEL', 'chat')
+    vi.stubEnv('ANTHROPIC_CUSTOM_HEADERS', 'Authorization: Bearer x')
+    vi.stubEnv('NATIVE_COMMAND_PROBE', 'visible')
+    try {
+      const { stdout } = await runNativeCommand(
+        node,
+        ['-e', 'process.stdout.write(JSON.stringify(Object.keys(process.env)))'],
+        new AbortController().signal,
+      )
+      const names = JSON.parse(stdout) as string[]
+      expect(names.filter(name => /_API_KEY$|^ABH_LLM_|_CUSTOM_HEADERS$/i.test(name))).toEqual([])
+      expect(names).toContain('NATIVE_COMMAND_PROBE')
+      expect(names).toContain('PATH')
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 
   it('rejects a non-zero exit with code, stdout, and stderr attached', async () => {

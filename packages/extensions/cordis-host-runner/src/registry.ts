@@ -55,10 +55,11 @@ export interface DynamicCordisPlugin {
   sessionId: SessionId
   /** Versions in define order. */
   packages: Map<CordisDynamicPackageId, DynamicCordisDefinition>
-  /** Client-bearing Packages individually authorized by the user. */
-  approvedClientPackages: Set<CordisDynamicPackageId>
-  /** Whether one user decision authorized future Package versions of this Plugin. */
-  clientVersionUpdatesApproved: boolean
+  /**
+   * Packages the user authorized, one decision per Package: a new version is
+   * new model-authored code, so no grant reaches beyond the Package it names.
+   */
+  approvedPackages: Set<CordisDynamicPackageId>
   /** Last successfully activated version. */
   currentPackageId?: CordisDynamicPackageId
   /** Failed or in-progress target version. */

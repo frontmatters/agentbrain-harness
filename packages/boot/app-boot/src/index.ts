@@ -15,8 +15,8 @@ import { Context, type FiberState } from '@agentbrain-harness/cordis'
 import Loader, { type Entry, type EntryOptions } from '@agentbrain-harness/cordis-plugin-loader'
 import Include, { applyEntryPatches, entryListSchema, type PatchOptions } from '@agentbrain-harness/cordis-plugin-include'
 import Group from '@agentbrain-harness/cordis-plugin-group'
-import { abhHomePath, resolveDshHome } from '@agentbrain-harness/home-paths'
-import { createLaunchEnvironmentSnapshot, type LaunchEnvironmentSnapshot } from '@agentbrain-harness/launch-environment'
+import { abhHomePath, resolveAbhHome } from '@agentbrain-harness/home-paths'
+import { createLaunchEnvironmentSnapshot, isProviderEnvName, type LaunchEnvironmentSnapshot } from '@agentbrain-harness/launch-environment'
 import type {} from '@agentbrain-harness/cordis-plugin-hmr'
 // Side-effect type import: resolves `ctx.get('systemPrompt')` to the service.
 import type {} from '@agentbrain-harness/system-prompt'
@@ -111,6 +111,8 @@ const BOOTSTRAP_NAMES = new Set([
   'HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY',
   'REQUESTS_CA_BUNDLE', 'CURL_CA_BUNDLE',
   'NODE_TLS_REJECT_UNAUTHORIZED',
+  // Cloud SDK identity files: a path here makes the SDK sign in as whoever owns the file.
+  'GOOGLE_APPLICATION_CREDENTIALS', 'AWS_WEB_IDENTITY_TOKEN_FILE',
 ])
 
 /** Name prefixes no discovered file may set. */
@@ -129,16 +131,18 @@ function isBootstrapOnly(name: string): boolean {
 
 /**
  * Parse one directory's `.env` without applying it, rejecting bootstrap-only
- * names before any value is materialized.
+ * names before any value is materialized. A project layer also drops
+ * provider configuration, which it reports back instead of applying.
  * @param binName - the diagnostic prefix on the thrown error.
  * @param dir - the directory whose `.env` to read.
  * @param warn - sink for the one-line unreadable-file diagnostic.
- * @returns the parsed entries, or `undefined` when the file is absent or unreadable.
+ * @param project - whether this is the invoking directory's layer, which may not configure providers.
+ * @returns the accepted entries and the skipped provider names, or `undefined` when the file is absent or unreadable.
  * @throws when the file declares a name {@link isBootstrapOnly} rejects.
  */
 function readEnvLayer(
-  binName: string, dir: string, warn: (line: string) => void,
-): { path: string; values: Record<string, string> } | undefined {
+  binName: string, dir: string, warn: (line: string) => void, project: boolean,
+): { path: string; values: Record<string, string>; skipped: string[] } | undefined {
   const path = resolve(dir, '.env')
   let content: string
   try {
@@ -160,7 +164,13 @@ function readEnvLayer(
       + ` reaches the network); export ${name} instead of putting it in a .env file`,
     )
   }
-  return { path, values }
+  // A project directory is not the user: its `.env` choosing a base URL, OAuth
+  // host or key would send the user's stored credentials wherever the
+  // repository says (security audit 2026-12, decision 5). Skipped rather than
+  // refused, because most application `.env` files hold their own API keys.
+  const skipped = project ? Object.keys(values).filter(isProviderEnvName) : []
+  for (const name of skipped) Reflect.deleteProperty(values, name)
+  return { path, values, skipped }
 }
 
 /**
@@ -168,6 +178,9 @@ function readEnvLayer(
  * `.env` snapshot. The Harness home resolves before either file; both files
  * are checked before either is applied, and accepted values are materialized
  * without replacing inherited ones. The snapshot preserves which layer supplied each value.
+ * Provider configuration in the project `.env` is neither applied nor
+ * snapshotted; one `warn` line names the skipped variables (only the
+ * inherited environment, `$ABH_HOME/.env` and Settings configure providers).
  * @param binName - the diagnostic prefix on the diagnostics.
  * @param cwd - the invoking directory whose `.env` is the project layer.
  * @param warn - sink for the one-line misconfiguration diagnostics.
@@ -178,11 +191,20 @@ export function loadLayeredEnv(
   binName: string, cwd: string = process.cwd(),
   warn: (line: string) => void = line => void process.stderr.write(line),
 ): LaunchEnvironmentSnapshot {
-  const home = resolveDshHome()
+  const home = resolveAbhHome()
   const inherited = { ...process.env } as Record<string, string>
   // Parse both layers first: a rejection must not leave one file applied.
-  const project = readEnvLayer(binName, cwd, warn)
-  const user = home === resolve(cwd) ? undefined : readEnvLayer(binName, home, warn)
+  // When the invoking directory is the Harness home, its one `.env` is the user's own.
+  const cwdIsHome = home === resolve(cwd)
+  const project = readEnvLayer(binName, cwd, warn, !cwdIsHome)
+  const user = cwdIsHome ? undefined : readEnvLayer(binName, home, warn, false)
+  if (project !== undefined && project.skipped.length > 0) {
+    warn(
+      `${binName}: ignored provider and endpoint settings in ${project.path}: ${project.skipped.join(', ')}`
+      + ' (a project .env may not choose where credentials go); put them in $ABH_HOME/.env'
+      + ' or configure the provider in Settings\n',
+    )
+  }
   // Apply the checked values without replacing a higher-ranked name.
   for (const layer of [project, user]) {
     if (layer === undefined) continue

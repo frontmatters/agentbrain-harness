@@ -38,7 +38,7 @@ describe.skipIf(MODE === 'record')('web e2e: another usable provider ends first-
     // local model"; block the discovery probe so the API-key path shows
     // deterministically.
     await page.route('**/llm.discoverModels', route => route.abort())
-    await page.goto(scaffold.baseUrl, { waitUntil: 'load' })
+    await page.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })
     await page.waitForSelector('[class*="frame"]', { timeout: 30_000 })
   }, 120_000)
 

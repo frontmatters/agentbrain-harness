@@ -1,7 +1,7 @@
 /**
  * Provider brand marks for the account-login buttons and local runtime row.
- * OpenAI, Anthropic, and xAI, GitHub, Kimi, OpenRouter, and Ollama ship inline
- * logomarks referenced by an overlay logo id; every other provider renders a
+ * OpenAI, Anthropic, and xAI, GitHub, Kimi, OpenRouter, Ollama, and LiteLLM ship
+ * inline logomarks referenced by an overlay logo id; every other provider renders a
  * monogram derived from its
  * display name. Provider selection remains overlay data, while this module
  * contains only the reusable logo artwork.
@@ -75,6 +75,27 @@ function OpenRouterMark({ className }: { className?: string | undefined }): Reac
   )
 }
 
+/** The LiteLLM high-speed-train mark (its 🚅 signature), drawn in `currentColor`: dome body, windscreen, headlights, bumper. */
+function LiteLlmMark({ className }: { className?: string | undefined }): ReactNode {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="currentColor" fillRule="evenodd" aria-hidden focusable="false">
+      <path d="M6 19.4V9.5C6 5.36 8.69 3 12 3s6 2.36 6 6.5v9.9c0 .6-.5 1.1-1.1 1.1H7.1c-.6 0-1.1-.5-1.1-1.1Zm2.4-10.6c0-1.3 1.3-2.2 3.6-2.2s3.6.9 3.6 2.2v2.4H8.4V8.8Zm-.05 5.8a1.05 1.05 0 1 0 2.1 0 1.05 1.05 0 1 0-2.1 0Zm5.2 0a1.05 1.05 0 1 0 2.1 0 1.05 1.05 0 1 0-2.1 0ZM8 17.6h8v1.2H8v-1.2Z" />
+    </svg>
+  )
+}
+
+/** The Google "G", in the four brand colours, for Gemini over the Generative Language API. */
+function GoogleMark({ className }: { className?: string | undefined }): ReactNode {
+  return (
+    <svg className={className} viewBox="0 0 24 24" aria-hidden focusable="false">
+      <path fill="#4285F4" d="M23.5 12.27c0-.79-.07-1.54-.2-2.27H12v4.3h6.46a5.52 5.52 0 0 1-2.4 3.62v3h3.88c2.27-2.09 3.56-5.17 3.56-8.65z" />
+      <path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.94-2.91l-3.88-3a7.2 7.2 0 0 1-10.72-3.78H1.34v3.09A12 12 0 0 0 12 24z" />
+      <path fill="#FBBC05" d="M5.34 14.31A7.2 7.2 0 0 1 4.96 12c0-.8.14-1.58.38-2.31V6.6H1.34a12 12 0 0 0 0 10.8l4-3.09z" />
+      <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.44-3.44A12 12 0 0 0 1.34 6.6l4 3.09A7.2 7.2 0 0 1 12 4.75z" />
+    </svg>
+  )
+}
+
 /** A deterministic hue in [0,360) from a name, so a provider's monogram colour is stable. */
 function hueFromName(name: string): number {
   let hash = 7
@@ -115,6 +136,8 @@ export function ProviderMark(
       return <OpenAiMark className={className} />
     case 'anthropic':
       return <AnthropicMark className={className} />
+    case 'google':
+      return <GoogleMark className={className} />
     case 'xai':
       return <XaiMark className={className} />
     case 'github':
@@ -125,6 +148,8 @@ export function ProviderMark(
       return <OpenRouterMark className={className} />
     case 'ollama':
       return <OllamaMark className={className} />
+    case 'litellm':
+      return <LiteLlmMark className={className} />
     default:
       return <Monogram name={name} className={className} />
   }

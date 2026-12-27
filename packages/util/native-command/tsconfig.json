@@ -9,6 +9,9 @@
   ],
   "references": [
     {
+      "path": "../launch-environment"
+    },
+    {
       "path": "../../runtime-diagnostics/invariants"
     }
   ]

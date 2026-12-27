@@ -30,6 +30,7 @@
     - listitem:
       - text: Custom (OpenAI-compatible) Custom
       - img "API key missing"
+      - button "Test Custom (OpenAI-compatible) (default) connection": Test
       - button "Edit Custom (OpenAI-compatible) (default)": Edit
   - paragraph: Account sign-in
   - text: ChatGPT

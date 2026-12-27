@@ -281,8 +281,10 @@ describe('ModelsSection', () => {
     // openai's key is stored, so the user is not blocked and nothing on the
     // page opens itself over them.
     expect(screen.queryByLabelText(en.keyInput)).toBeNull()
-    const configured = screen.getByRole('img', { name: en.credentialConfigured })
-    expect(configured.getAttribute('title')).toBe(en.credentialConfigured)
+    // openai's key is stored and its endpoint answers the mount probe, so its
+    // dot settles green on the live connection, not merely the stored key.
+    const configured = await screen.findByRole('img', { name: en.connectionOk })
+    expect(configured.getAttribute('title')).toBe(en.connectionOk)
     expect(configured.className).toContain('credentialDotConfigured')
     expect(configured.closest('li')?.textContent).toContain('openai')
     const missing = screen.getByRole('img', { name: en.credentialMissing })
@@ -290,6 +292,50 @@ describe('ModelsSection', () => {
     // The card is still one click away.
     fireEvent.click(screen.getByRole('button', { name: deepSeekCopy(en.editProvider) }))
     expect(screen.getByLabelText(en.keyInput)).toBeTruthy()
+  })
+
+  it('turns the dot red when a configured route fails its connection probe', async () => {
+    // openai's key is stored, but its endpoint refuses the mount probe, so the
+    // light reports the live failure rather than the stored key.
+    await mountSection({ discoverModels: vi.fn(() => Promise.reject(new Error('carrier down'))) })
+    const errored = await screen.findByRole('img', { name: en.connectionError })
+    expect(errored.getAttribute('title')).toBe(en.connectionError)
+    expect(errored.className).toContain('credentialDotMissing')
+    expect(errored.closest('li')?.textContent).toContain('openai')
+  })
+
+  it('shows amber while a configured route is still being probed', async () => {
+    // A probe that never settles keeps the light on its in-flight amber state.
+    await mountSection({ discoverModels: vi.fn(() => new Promise(() => {})) })
+    const checking = await screen.findByRole('img', { name: en.connectionChecking })
+    expect(checking.className).toContain('credentialDotChecking')
+    expect(checking.closest('li')?.textContent).toContain('openai')
+  })
+
+  it('labels a keyed route that is never probed Available, not Checking', async () => {
+    // The credential lookup fails, so openai's key state is unknown and no probe
+    // runs for it; the light must not promise a check that never happens.
+    const scripted = scriptedFace()
+    scripted.face.credentials.describe.mockImplementation(() => Promise.reject(new Error('credential store down')))
+    await mountFace(scripted)
+    const available = await screen.findByRole('img', { name: en.connectionAvailable })
+    expect(available.className).toContain('credentialDotAvailable')
+    expect(available.closest('li')?.textContent).toContain('openai')
+    expect(scripted.discoverModels).not.toHaveBeenCalledWith({ settingsNs: 'llm-pi-ai', provider: 'openai' })
+    expect(screen.queryByRole('img', { name: en.connectionChecking })).toBeNull()
+  })
+
+  it('re-probes a route when its Test connection button is clicked', async () => {
+    // The mount probe reports the route down, then the backend comes up and the
+    // manual retest flips the dot without reloading the page.
+    const discoverModels = vi.fn((): Promise<RpcResponse<{ models: never[] }>> => Promise.reject(new Error('carrier down')))
+    await mountSection({ discoverModels })
+    const errored = await screen.findByRole('img', { name: en.connectionError })
+    expect(errored.closest('li')?.textContent).toContain('openai')
+    discoverModels.mockImplementation(() => Promise.resolve(ok({ models: [] })))
+    fireEvent.click(screen.getByRole('button', { name: openaiCopy(en.testConnection) }))
+    const connected = await screen.findByRole('img', { name: en.connectionOk })
+    expect(connected.closest('li')?.textContent).toContain('openai')
   })
 
   it('marks only a confirmed missing reference and leaves native or unavailable state unmarked', async () => {
@@ -343,6 +389,7 @@ describe('ModelsSection', () => {
       removable: false,
       apiKeyEnv: 'X',
       credential,
+      connection: 'unknown',
     })
     expect(needsSetup(row(undefined), false)).toBe(true)
     expect(needsSetup(row({ configured: true, writable: true }), false)).toBe(false)

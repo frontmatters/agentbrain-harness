@@ -1,0 +1,275 @@
+/* What's new: the sidebar-foot entry (same 42px foot row and 36px rail
+   circle as the Cordis action and the Settings trigger) and its dialog. */
+
+.layer {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 42px;
+  margin: 8px 0 0;
+}
+
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: calc(100% + 4px);
+  height: 42px;
+  margin: 0 -2px;
+  padding: 0 10px 0 8px;
+  box-sizing: border-box;
+  border: none;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--ab-web-alias-label-primary);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 22px;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.trigger:hover {
+  background: var(--ab-web-alias-interactive-bg-hover);
+}
+
+.trigger:focus-visible {
+  outline: 2px solid var(--ab-web-alias-state-business-primary);
+  outline-offset: -2px;
+}
+
+.icon {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+}
+
+/* Unread dot: pinned to the glyph's top-right corner and ringed with the
+   sidebar fill so it reads on both themes without a glow. */
+.dot {
+  position: absolute;
+  top: -3px;
+  right: -4px;
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border: 1.5px solid var(--ab-web-specific-sidebar-fill);
+  border-radius: 50%;
+  background: var(--ab-web-alias-state-business-primary);
+}
+
+/* Forced colors drop backgrounds; repaint the dot in system colors so it stays visible. */
+@media (forced-colors: active) {
+  .dot {
+    forced-color-adjust: none;
+    background: Highlight;
+    border-color: Canvas;
+  }
+}
+
+.label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.layer.rail {
+  width: 36px;
+  height: 36px;
+  margin: 0;
+}
+
+.rail .trigger {
+  justify-content: center;
+  gap: 0;
+  width: 36px;
+  height: 36px;
+  margin: 0;
+  padding: 0;
+  border-radius: 50%;
+}
+
+/* Dialog card: wider than the Modal default, one height cap, and only the
+   release list scrolls so the title and close stay in reach. */
+.dialog {
+  width: min(560px, 100%);
+  max-height: calc(100dvh - 48px);
+  padding: 0;
+  gap: 0;
+  --ab-harness-scrollbar-thumb: var(--ab-web-alias-scrollbar-bg-l2);
+  --ab-harness-scrollbar-thumb-hover: var(--ab-web-alias-scrollbar-hover-l2);
+}
+
+.header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 18px 14px 10px 24px;
+}
+
+.title {
+  margin: 0;
+  min-width: 0;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 500;
+  color: var(--ab-web-alias-label-primary);
+}
+
+.close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  color: var(--ab-web-alias-label-secondary);
+}
+
+.close:hover {
+  background: var(--ab-web-alias-interactive-bg-hover);
+}
+
+.close:focus-visible {
+  outline: 2px solid var(--ab-web-alias-state-business-primary);
+  outline-offset: -2px;
+}
+
+.body {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 24px 8px;
+  overflow-y: auto;
+}
+
+.release + .release {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--ab-web-alias-border-l2);
+}
+
+.releaseTitle {
+  margin: 0;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 500;
+  color: var(--ab-web-alias-label-primary);
+}
+
+.releaseMeta {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--ab-web-alias-label-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+
+.releaseNote {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--ab-web-alias-label-secondary);
+}
+
+/* One group per kind: a small heading over its list, like the changelog. */
+.group {
+  margin-top: 18px;
+}
+
+.groupTitle {
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--ab-web-alias-label-tertiary);
+}
+
+.groupTitle[data-kind='security'] {
+  color: var(--ab-web-alias-state-business-primary);
+}
+
+.items {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 8px 0 0;
+  padding: 0 0 0 18px;
+}
+
+.item {
+  min-width: 0;
+  padding-left: 2px;
+  font-size: 14px;
+  line-height: 22px;
+  color: var(--ab-web-alias-label-primary);
+  overflow-wrap: anywhere;
+}
+
+.item::marker {
+  color: var(--ab-web-alias-label-tertiary);
+}
+
+.footer {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  padding: 12px 24px 20px;
+  border-top: 1px solid var(--ab-web-alias-border-l2);
+}
+
+/* Phone layout (the 680px breakpoint the Settings dialog uses): 44px touch
+   targets and the full-width close button. */
+@media (max-width: 680px) {
+  .layer {
+    height: 44px;
+  }
+
+  .trigger {
+    height: 44px;
+  }
+
+  .layer.rail,
+  .rail .trigger {
+    width: 44px;
+    height: 44px;
+  }
+
+  .dialog {
+    max-height: calc(100dvh - 32px);
+  }
+
+  .header {
+    padding: 12px 8px 8px 20px;
+  }
+
+  .close {
+    width: 44px;
+    height: 44px;
+    border-radius: 22px;
+  }
+
+  .body {
+    padding: 4px 20px 8px;
+  }
+
+  .footer {
+    padding: 12px 20px 16px;
+  }
+
+  .done {
+    width: 100%;
+    min-height: 44px;
+  }
+}

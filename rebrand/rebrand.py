@@ -9,7 +9,7 @@ conflicts, and it is why every rule lives in rules.json rather than in a commit.
   python3 rebrand/rebrand.py --apply    rewrite file contents and rename paths
   python3 rebrand/rebrand.py --verify   fail if any upstream name survives
 
-Add --drop-locale zh to delete the Chinese translation corpus and its pairing
+Add --retire-language zh to delete the Chinese translation corpus and its pairing
 records in the same pass.
 """
 from __future__ import annotations
@@ -170,8 +170,14 @@ def main() -> int:
             if hits:
                 survivors += sum(hits.values())
                 print(f'  {os.path.relpath(path, REPO)}: {hits}')
-        print(f'verify: {survivors} upstream name(s) remain')
-        return 1 if survivors else 0
+        # File contents alone miss a directory the content rules already
+        # imported under its new name: python/sdk/src/deepseek_harness/ held
+        # code importing agentbrain_harness, and nothing reported it.
+        pairs = rebrander.renames()
+        for old, new in pairs:
+            print(f'  path {os.path.relpath(old, REPO)} -> {os.path.basename(new)}')
+        print(f'verify: {survivors} upstream name(s) and {len(pairs)} path name(s) remain')
+        return 1 if survivors or pairs else 0
 
     totals: dict[str, int] = {}
     files = 0

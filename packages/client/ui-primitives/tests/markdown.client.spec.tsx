@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { JsonBlock, MarkdownText, MessageText } from '@agentbrain-harness/client-ui-primitives'
+import {
+  JsonBlock, MarkdownImagePolicyProvider, MarkdownText, MessageText,
+} from '@agentbrain-harness/client-ui-primitives'
 import { cjkFriendlyStrong } from '../src/markdown/cjkFriendlyStrong.ts'
 import { mathCompatibility } from '../src/markdown/mathCompatibility.ts'
 
@@ -238,12 +240,16 @@ describe('MarkdownText', () => {
     expect(screen.getByRole('button', { name: 'Copy code' })).toBeTruthy()
   })
 
-  it('renders absolute HTTP(S) images with bounded presentation', () => {
+  it('renders absolute HTTP(S) images from a trusted host with bounded presentation', () => {
     const markdown = [
       '![secure diagram](https://example.com/secure.png)',
       '![plain diagram](http://example.com/plain.png)',
     ].join('\n\n')
-    const { container } = render(<MarkdownText text={markdown} />)
+    const { container } = render(
+      <MarkdownImagePolicyProvider policy={{ trustedHosts: ['example.com'] }}>
+        <MarkdownText text={markdown} />
+      </MarkdownImagePolicyProvider>,
+    )
     const images = [...container.querySelectorAll('img')]
     expect(images.map(image => image.getAttribute('src'))).toEqual([
       'https://example.com/secure.png',

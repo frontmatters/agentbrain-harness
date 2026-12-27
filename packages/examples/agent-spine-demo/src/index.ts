@@ -35,7 +35,7 @@ import * as toolSkill from '@agentbrain-harness/tool-skill'
 import * as toolJobs from '@agentbrain-harness/tool-jobs'
 import AgentLoop, { type Config as AgentLoopConfig } from '@agentbrain-harness/agent-loop'
 import * as llmRetry from '@agentbrain-harness/llm-retry'
-import { resolveDshHome } from '@agentbrain-harness/home-paths'
+import { resolveAbhHome } from '@agentbrain-harness/home-paths'
 
 export const name = 'agent-spine-demo'
 
@@ -210,12 +210,12 @@ export function pickSpineConfig(config: Omit<Config, 'agents'>): Omit<Config, 'a
  * seams, then the loop that drives them.
  */
 export function apply(ctx: Context, config: Config): void {
-  const nestedDshHome = config.skills?.filesystem?.abhHome
-  if (config.abhHome !== undefined && nestedDshHome !== undefined
-    && resolveDshHome(config.abhHome) !== resolveDshHome(nestedDshHome)) {
+  const nestedAbhHome = config.skills?.filesystem?.abhHome
+  if (config.abhHome !== undefined && nestedAbhHome !== undefined
+    && resolveAbhHome(config.abhHome) !== resolveAbhHome(nestedAbhHome)) {
     throw new Error('agent-spine-demo: abhHome and skills.filesystem.abhHome must resolve to the same directory')
   }
-  const abhHome = resolveDshHome(config.abhHome ?? nestedDshHome)
+  const abhHome = resolveAbhHome(config.abhHome ?? nestedAbhHome)
 
   ctx.plugin(Timer)
   ctx.plugin(LlmRuntime)

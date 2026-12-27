@@ -29,7 +29,8 @@
   - list:
     - listitem:
       - text: Custom (OpenAI-compatible) Custom
-      - img "API key configured"
+      - img "Not reachable"
+      - button "Test Custom (OpenAI-compatible) (default) connection": Test
       - button "Edit Custom (OpenAI-compatible) (default)": Edit
       - text: Custom (OpenAI-compatible) default API key
       - textbox "API key":
@@ -46,6 +47,7 @@
           - option "openai-completions" [selected]
           - option "openai-responses"
           - option "anthropic-messages"
+          - option "google-generative-ai"
         - region "Models":
           - text: Models Customized model catalog
           - button "Restore defaults"

@@ -40,7 +40,7 @@ const homeAndGuide: DocsPage[] = [
   {
     source: 'docs/user/guide/index.md',
     route: 'guide/quickstart.md',
-    label: 'Use the Web UI',
+    label: 'Zero to hero',
     sidebar: 'guide',
     section: 'Guide',
     order: 1,

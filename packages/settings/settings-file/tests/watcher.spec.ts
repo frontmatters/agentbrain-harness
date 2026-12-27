@@ -30,7 +30,7 @@ interface FakeChokidar {
   __instances: Array<{
     path: string
     options: { awaitWriteFinish: { stabilityThreshold: number; pollInterval: number } }
-    watcher: import('node:events').EventEmitter
+    watcher: import('node:events').EventEmitter & { close: () => Promise<void> }
   }>
 }
 
@@ -70,6 +70,27 @@ describe('watcher pipeline', () => {
     await boot({ path: join(dir, 'settings.yaml'), debounceMs: 0 })
     const [instance] = await fakeInstances()
     expect(instance!.options.awaitWriteFinish).toEqual({ stabilityThreshold: 0, pollInterval: 1 })
+  })
+
+  it('contains a watcher error emitted after close removed its listeners', async () => {
+    const dir = await tempDir()
+    const ctx = new Context()
+    const fiber = ctx.plugin(FileSettingsProvider, { path: join(dir, 'settings.yaml'), debounceMs: 5 })
+    await fiber
+    const [instance] = await fakeInstances()
+    // The real close() drops every listener while a scheduled write-settle poll
+    // survives it; without a listener its late error is rethrown as an
+    // uncaught exception that takes the host down.
+    instance!.watcher.close = vi.fn(() => {
+      instance!.watcher.removeAllListeners()
+      return Promise.resolve()
+    })
+    await fiber.dispose()
+
+    expect(() => instance!.watcher.emit('error', Object.assign(
+      new Error('EPERM: operation not permitted, stat settings.yaml'),
+      { code: 'EPERM', syscall: 'stat' },
+    ))).not.toThrow()
   })
 
   it('survives a watcher error and keeps publishing later edits', async () => {

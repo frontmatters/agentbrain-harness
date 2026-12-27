@@ -27,9 +27,9 @@ const CORDIS_TOOLS = ['cordis_inspect_self', 'cordis_define', 'cordis_run', 'cor
 const PACKAGE_CODE = 'return { name: "snapshot-noop", apply(ctx) {} }'
 // The browser half is the PROBE this scenario turns on: it renders a marker into
 // the frame-wide overlay, so "did the plugin actually run in this page" becomes a
-// DOM fact. A host-only package would sidestep the approval round trip entirely
-// (the host runs those immediately), which would drop the v3 user gate out of
-// coverage — the one thing this scenario exists to prove.
+// DOM fact. A host-only package passes the same approval gate but leaves no DOM
+// fact behind, so "the approved run reached this page" — the one thing this
+// scenario exists to prove — could not be observed.
 const CLIENT_CODE = 'return { inject: ["slots"], apply(ctx) { ctx.slots.register('
   + '{ name: "shell.overlay", id: "snapshot-probe" }, '
   + '() => React.createElement("div", { "data-snapshot-probe": "loaded" })) } }'
@@ -79,7 +79,7 @@ describe('web e2e: Cordis tools use their owned cards', () => {
     browser = await chromium.launch()
     page = await newEnglishPage(browser)
     tripwire = watchConsole(page)
-    await page.goto(scaffold.baseUrl, { waitUntil: 'load' })
+    await page.goto(scaffold.authenticatedUrl, { waitUntil: 'load' })
     await page.waitForSelector('[class*="frame"]', { timeout: 30_000 })
     await connectFreshWorkspace(page, scaffold.workspaceCwd)
   }, 120_000)

@@ -36,6 +36,12 @@ Enforcement is a reported fact. `full` means the backend governs every file effe
 type SandboxEnforcement = 'full' | 'partial'
 ```
 
+## Deny lists
+
+Every confined mode also applies the deny lists owned by `@agentbrain-harness/sandbox` (`src/deny.ts`): secrets no confined command may read (the harness credentials and their temp copies, `$ABH_HOME/.env`, and the credential stores of SSH, GPG, cloud, cluster, registry, forge and AI tools, keychains and browser profiles; the one list is `secretReadDenyPaths` in [`packages/sandbox/sandbox/src/deny.ts`](../../packages/sandbox/sandbox/src/deny.ts)) and host configuration it may not write under a writable root (`$ABH_HOME`, and the git metadata of the repository the workspace belongs to: everything in its git dir and common dir outside an allow-list of what ordinary `git add/commit/checkout/branch/stash/merge/rebase/fetch` write, plus the `.git` node itself, so a linked-worktree gitfile cannot be redirected to a fake repository and no hook, `commondir`, `config` or `core.hooksPath` dir can be planted for the owner's next unconfined `git`). On macOS every Seatbelt profile also denies LaunchServices (`open x.app` would start a workspace-built app outside the sandbox), Apple Events, the keychain daemons (`security` would hand out stored tokens) and unix sockets under the home and the temp areas (cmux, ssh-agent, Docker and other local daemons act outside the sandbox; on Linux bwrap masks only the per-user runtime dir, so abstract sockets and sockets elsewhere stay reachable); HTTPS and DNS keep working because TLS trust evaluation goes through `trustd` and name resolution through `/private/var/run/mDNSResponder`. The workspace, the `.git` node, the git dirs and their ancestors under a writable root are rename-denied, so the repository cannot be moved away, edited and moved back.
+
+The cost inside the sandbox: SSH remotes fail (`known_hosts`, keys and the ssh-agent are unreachable), `gh`, `kubectl`, `docker` and `cmux` do not work, private npm registries from `~/.npmrc` and the macOS keychain git credential helper do not authenticate, `open`/`osascript` fail, and git commands that write configuration are refused (`git config`, `remote add`, `branch -m`, a checkout that sets up tracking, `worktree add`, `submodule add/init`). A linked worktree whose common dir lies outside the workspace cannot commit from inside the sandbox; granting it would expose every branch and object of the shared repository. Rebase and sequencer todo files stay writable, so an `exec` line planted in an in-progress rebase runs on the owner's `git rebase --continue`. Not covered: hard links to denied files made outside the sandbox before the run (Seatbelt and bwrap match path names; the in-process fence catches a hard link to a denied file, not to a file inside a denied directory), repositories nested below the workspace root and submodule checkouts (the owner's next top-level `git status` can execute agent-controlled config of nested repos/submodules), hook managers that run working-tree files, and on bwrap the creation of git-dir entries that do not exist at launch. Landlock-only Linux and the Windows ACL runner do not apply the lists and report `partial` enforcement. Backend detail: [`packages/sandbox/sandbox-local/README.md`](../../packages/sandbox/sandbox-local/README.md).
+
 ## Per-call policy
 
 The complete execution policy is resolved and carried per capability call. It includes `danger-full-access` so a consumer can resolve policy once before deciding whether to bypass confinement. Normal tool calls derive `workspaceRoot` from the calling session's immutable cwd; deployment configuration is the agentless fallback. The root is canonicalized with filesystem semantics before lexical normalization, so a cwd containing `symlink/..` identifies the directory where a spawned process actually runs.
@@ -182,7 +188,7 @@ Abstract process-sandbox service. confine must return enforcing argv or fail clo
 abstract confine(argv: readonly string[], policy: SandboxPolicy): ConfinedArgv
 ```
 
-Source: [`packages/sandbox/sandbox/src/index.ts:158`](../../packages/sandbox/sandbox/src/index.ts)
+Source: [`packages/sandbox/sandbox/src/index.ts:181`](../../packages/sandbox/sandbox/src/index.ts)
 
 <a id="ctxsandboxpolicy--sandboxpolicyservice"></a>
 
@@ -212,5 +218,5 @@ overrideOf(session: Session): SandboxMode | undefined
 
 Types: [Session](session.md)
 
-Source: [`packages/sandbox/sandbox-policy/src/index.ts:91`](../../packages/sandbox/sandbox-policy/src/index.ts)
+Source: [`packages/sandbox/sandbox-policy/src/index.ts:120`](../../packages/sandbox/sandbox-policy/src/index.ts)
 <!-- END GENERATED cordis-surface -->

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -10,17 +11,34 @@ from .errors import SdkProtocolError
 from .models import JsonObject, Notification
 
 
+#: Provider-neutral route, the same one the base bundle selects: a
+#: bring-your-own OpenAI-compatible endpoint the runtime reads from
+#: ``ABH_LLM_BASE_URL`` / ``ABH_LLM_API_KEY``. No vendor is selected by default.
+DEFAULT_PROVIDER = "default"
+
+#: The native DeepSeek route; ``base_url`` / ``api_key`` map to its own variables.
+DEEPSEEK_PROVIDER = "deepseek-official"
+
+
+def _default_model() -> str:
+    """``ABH_LLM_MODEL`` when set and non-blank, else ``gpt-5`` (as the base bundle)."""
+    return os.environ.get("ABH_LLM_MODEL", "").strip() or "gpt-5"
+
+
 @dataclass(slots=True)
-class DeepSeekHarnessConfig:
+class AgentBrainHarnessConfig:
     """Configuration for launching the local agentBrain Harness SDK runtime.
 
     The runtime inherits the caller's environment by default, so existing
-    DEEPSEEK_API_KEY and DEEPSEEK_BASE_URL settings keep working. Use ``env`` to
-    intentionally override or inject variables for a subprocess.
+    ``ABH_LLM_*`` (and, for the ``deepseek-official`` route, ``DEEPSEEK_*``)
+    settings keep working. ``base_url`` and ``api_key`` set the variables of the
+    selected route: ``DEEPSEEK_BASE_URL`` / ``DEEPSEEK_API_KEY`` for
+    ``deepseek-official``, ``ABH_LLM_BASE_URL`` / ``ABH_LLM_API_KEY`` otherwise.
+    Use ``env`` to intentionally override or inject variables for a subprocess.
     """
 
-    provider: str = "deepseek-official"
-    model: str = "deepseek-v4-flash"
+    provider: str = DEFAULT_PROVIDER
+    model: str = field(default_factory=_default_model)
     max_tokens: int | None = None
     cwd: str | None = None
     runtime_cwd: str | None = None
@@ -45,7 +63,7 @@ class RunResult:
     session_root: str | None = None
 
 
-class DeepSeekHarness:
+class AgentBrainHarness:
     """Reusable synchronous SDK for running agentBrain Harness agent turns.
 
     The runtime subprocess starts lazily and remains owned by this instance
@@ -53,10 +71,10 @@ class DeepSeekHarness:
     :meth:`close` explicitly when finished, so the subprocess is always reaped.
     """
 
-    def __init__(self, config: DeepSeekHarnessConfig | None = None, **kwargs: object) -> None:
+    def __init__(self, config: AgentBrainHarnessConfig | None = None, **kwargs: object) -> None:
         if config is not None and kwargs:
-            raise TypeError("pass either DeepSeekHarnessConfig or keyword options, not both")
-        self.config = config or DeepSeekHarnessConfig(**kwargs)
+            raise TypeError("pass either AgentBrainHarnessConfig or keyword options, not both")
+        self.config = config or AgentBrainHarnessConfig(**kwargs)
         cwd = str(Path(self.config.cwd or Path.cwd()).resolve())
         runtime_cwd = str(Path(self.config.runtime_cwd).resolve()) if self.config.runtime_cwd is not None else cwd
         self._cwd = cwd
@@ -66,10 +84,11 @@ class DeepSeekHarness:
         if self.config.cordis is not None:
             env["ABH_CORDIS_CONFIG"] = self.config.cordis
         env["ABH_CWD"] = cwd
+        prefix = "DEEPSEEK" if self.config.provider == DEEPSEEK_PROVIDER else "ABH_LLM"
         if self.config.base_url is not None:
-            env["DEEPSEEK_BASE_URL"] = self.config.base_url
+            env[f"{prefix}_BASE_URL"] = self.config.base_url
         if self.config.api_key is not None:
-            env["DEEPSEEK_API_KEY"] = self.config.api_key
+            env[f"{prefix}_API_KEY"] = self.config.api_key
 
         self._client = HarnessClient(
             HarnessConfig(
@@ -83,7 +102,7 @@ class DeepSeekHarness:
         )
         self._initialized = False
 
-    def __enter__(self) -> "DeepSeekHarness":
+    def __enter__(self) -> "AgentBrainHarness":
         self.start()
         return self
 
@@ -125,7 +144,7 @@ class DeepSeekHarness:
 
 
 class Session:
-    def __init__(self, harness: DeepSeekHarness, session_id: str) -> None:
+    def __init__(self, harness: AgentBrainHarness, session_id: str) -> None:
         self.harness = harness
         self.id = session_id
 

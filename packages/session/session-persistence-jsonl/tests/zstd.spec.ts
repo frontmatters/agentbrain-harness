@@ -671,7 +671,7 @@ describe('JsonlSessionPersistence: default Zstandard encoding', () => {
     expect((await ctx.sessionPersistence.load(header.id)).events).toEqual([...oneTurnLog(), ...secondTurn])
   })
 
-  it('skips empty, incomplete, and non-header compressed artifacts while rejecting malformed header frames', async () => {
+  it('skips unreadable compressed headers during discovery while rejecting targeted reads', async () => {
     const root = await freshRoot()
     for (const [id, content] of [
       ['empty', Buffer.alloc(0)],
@@ -692,16 +692,20 @@ describe('JsonlSessionPersistence: default Zstandard encoding', () => {
       JSON.stringify({ type: 'turn/start' }),
       '',
     ].join('\n')))
-    await expect(ctx.sessionPersistence.list()).rejects.toThrow(/first frame is not exactly one header line/)
+    expect(await ctx.sessionPersistence.list()).toEqual([])
     await expect(ctx.sessionPersistence.load(SessionId('two-lines')))
       .rejects.toThrow(/first frame is not exactly one header line/)
   })
 
   it('rejects missing, empty, and checksum-corrupt header frames on targeted reads', async () => {
     const root = await freshRoot()
-    for (const id of ['partial-only', 'empty-header', 'bad-checksum']) {
+    for (const id of ['partial-only', 'empty-header', 'bad-checksum', 'good']) {
       await mkdir(sessionDir(root, undefined, SessionId(id)), { recursive: true })
     }
+    await writeFile(
+      logPath(root, undefined, SessionId('good'), 'zstd'),
+      await compressZstdFrame(`${JSON.stringify(toHeaderLine(meta('good')))}\n`),
+    )
     await writeFile(logPath(root, undefined, SessionId('partial-only'), 'zstd'), MAGIC)
     await writeFile(logPath(root, undefined, SessionId('empty-header'), 'zstd'), await compressZstdFrame(''))
     const corruptHeader = Buffer.from(await compressZstdFrame(`${JSON.stringify(toHeaderLine(meta('bad-checksum')))}\n`))
@@ -713,7 +717,10 @@ describe('JsonlSessionPersistence: default Zstandard encoding', () => {
       .rejects.toThrow(/empty or header-less Zstandard session log/)
     await expect(ctx.sessionPersistence.load(SessionId('empty-header')))
       .rejects.toThrow(/first frame is not exactly one header line/)
-    await expect(ctx.sessionPersistence.list()).rejects.toThrow(/header frame failed validation/)
+    // One corrupt header hides only its own session from the list.
+    expect((await ctx.sessionPersistence.list()).map(header => header.id)).toEqual([SessionId('good')])
+    await expect(ctx.sessionPersistence.load(SessionId('bad-checksum')))
+      .rejects.toThrow(/failed validation/)
   })
 })
 

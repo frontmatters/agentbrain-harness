@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { ButtonHTMLAttributes, ReactNode } from 'react'
 import {
-  IconCheckOutline16, IconCloseOutline16, IconCordisPluginOutline14, IconPlayOutline16,
+  Button, IconCordisPluginOutline14, IconPlayOutline16,
   IconStopFill16, IconTrashOutline16, Tooltip, useDismissOnOutsidePointer,
 } from '@agentbrain-harness/client-ui-primitives'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@agentbrain-harness/client-ui-slots'
@@ -90,15 +90,6 @@ function RowAction({ label, children, ...props }: {
         {children}
       </button>
     </Tooltip>
-  )
-}
-
-function DoubleCheckIcon() {
-  return (
-    <span className={css.doubleCheck} aria-hidden>
-      <IconCheckOutline16 size={12} />
-      <IconCheckOutline16 size={12} />
-    </span>
   )
 }
 
@@ -269,33 +260,30 @@ export function CordisPanel({
         )}
         <div className={css.rowDetail}>
           <span className={css.rowPurpose}>{purpose}</span>
-          <div className={css.rowActions}>
+          <div className={awaiting === undefined ? css.rowActions : `${css.rowActions} ${css.rowActionsApproval}`}>
+            {/* An approval is a security decision: both choices carry their
+                words on the button itself (the visible text is the accessible
+                name), never only an icon with a hover tooltip a touch user
+                cannot see (security audit 2026-12, decision 3). */}
             {awaiting !== undefined && (
-              <>
-                <RowAction
-                  label={t('action.approveOnce')}
+              <div className={css.approvalActions}>
+                <Button
+                  variant="primary"
+                  size="sm"
+                  className={css.approvalButton}
                   data-cordis-approve={awaiting}
                   disabled={busy}
                   onClick={() => { void runAction(pluginId, async () => {
-                    await onApprove(awaiting, false)
+                    await onApprove(awaiting)
                     setOpen(false)
                   }) }}
                 >
-                  <IconCheckOutline16 size={14} />
-                </RowAction>
-                <RowAction
-                  label={t('action.approvePlugin')}
-                  data-cordis-approve-plugin={awaiting}
-                  disabled={busy}
-                  onClick={() => { void runAction(pluginId, async () => {
-                    await onApprove(awaiting, true)
-                    setOpen(false)
-                  }) }}
-                >
-                  <DoubleCheckIcon />
-                </RowAction>
-                <RowAction
-                  label={t('action.decline')}
+                  {t('action.approveOnce')}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className={css.approvalButton}
                   data-cordis-decline={awaiting}
                   disabled={busy}
                   onClick={() => { void runAction(pluginId, async () => {
@@ -303,9 +291,9 @@ export function CordisPanel({
                     setOpen(false)
                   }) }}
                 >
-                  <IconCloseOutline16 size={14} />
-                </RowAction>
-              </>
+                  {t('action.decline')}
+                </Button>
+              </div>
             )}
             {awaiting === undefined && listed !== undefined
               && selectedPackageId !== undefined && listed.activeRun === undefined && (

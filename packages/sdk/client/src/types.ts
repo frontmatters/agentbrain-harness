@@ -44,19 +44,25 @@ export interface HarnessClientOptions {
   disposeGraceMs?: number
 }
 
-/** Options for the high-level {@link DeepSeekHarness} wrapper. */
-export interface DeepSeekHarnessOptions {
+/** Options for the high-level {@link AgentBrainHarness} wrapper. */
+export interface AgentBrainHarnessOptions {
   /** Launch spec for the runtime subprocess (command, args, cwd, env, timeouts). */
   launch: HarnessClientOptions
   /** Workspace cwd recorded on every SDK-created session (default: the launch cwd, else `process.cwd()`). */
   cwd?: string
-  /** Provider route for SDK-created agents (default `deepseek-official`). */
+  /** Provider route for SDK-created agents (default `default`, the provider-neutral OpenAI-compatible route). */
   provider?: string
-  /** Model for SDK-created agents (default `deepseek-v4-flash`). */
+  /** Model for SDK-created agents (default `$ABH_LLM_MODEL`, else `gpt-5`). */
   model?: string
   /** Maximum output tokens for each conversation-model request. */
   maxTokens?: number
 }
+
+/**
+ * Upstream name of {@link AgentBrainHarnessOptions}, kept because `0.1.0-rc.12` published it.
+ * @deprecated Use {@link AgentBrainHarnessOptions}; this alias is removed in a later release.
+ */
+export type DeepSeekHarnessOptions = AgentBrainHarnessOptions // rebrand:keep
 
 /** One owned session activity interval, from enqueue receipt through idle. */
 export interface RunResult {

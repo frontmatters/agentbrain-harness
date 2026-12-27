@@ -91,49 +91,49 @@ function withinMs(settlement: Promise<CommandSettlement>, timeoutMs: number): Pr
 }
 
 function commandText(spec: SubprocessSpawnSpec, paths: RemotePaths): string {
-  const encoder = `"$dsh_e2b_env_bin" -i "$dsh_e2b_node" -e ${quoteE2BShellArg(OUTPUT_ENCODER_SOURCE)}`
+  const encoder = `"$abh_e2b_env_bin" -i "$abh_e2b_node" -e ${quoteE2BShellArg(OUTPUT_ENCODER_SOURCE)}`
   const stdoutRedirect = hasSpill(spec.stdio.stdout)
-    ? `> >("$dsh_e2b_tee" --output-error=warn-nopipe >("$dsh_e2b_head" -c ${spec.stdio.stdout.spill.maxBytes} > ${quoteE2BShellArg(paths.stdout)}) | ${encoder} 2>/dev/null)`
+    ? `> >("$abh_e2b_tee" --output-error=warn-nopipe >("$abh_e2b_head" -c ${spec.stdio.stdout.spill.maxBytes} > ${quoteE2BShellArg(paths.stdout)}) | ${encoder} 2>/dev/null)`
     : `> >(${encoder} 2>/dev/null)`
   const stderrRedirect = hasSpill(spec.stdio.stderr)
-    ? `2> >("$dsh_e2b_tee" --output-error=warn-nopipe >("$dsh_e2b_head" -c ${spec.stdio.stderr.spill.maxBytes} > ${quoteE2BShellArg(paths.stderr)}) | ${encoder} >&2 2>/dev/null)`
+    ? `2> >("$abh_e2b_tee" --output-error=warn-nopipe >("$abh_e2b_head" -c ${spec.stdio.stderr.spill.maxBytes} > ${quoteE2BShellArg(paths.stderr)}) | ${encoder} >&2 2>/dev/null)`
     : `2> >(${encoder} >&2 2>/dev/null)`
   const inner = [
     'set +e',
-    'dsh_e2b_env_bin=$1',
-    'dsh_e2b_node=$2',
-    'dsh_e2b_ps=$3',
-    'dsh_e2b_tr=$4',
-    'dsh_e2b_tee=$5',
-    'dsh_e2b_head=$6',
-    'dsh_e2b_rm=$7',
+    'abh_e2b_env_bin=$1',
+    'abh_e2b_node=$2',
+    'abh_e2b_ps=$3',
+    'abh_e2b_tr=$4',
+    'abh_e2b_tee=$5',
+    'abh_e2b_head=$6',
+    'abh_e2b_rm=$7',
     'shift 7',
-    'dsh_e2b_pgid="$("$dsh_e2b_ps" -o pgid= -p "$$" | "$dsh_e2b_tr" -d " ")"',
-    `printf '%s\\n' "$dsh_e2b_pgid" > ${quoteE2BShellArg(paths.pid)}`,
-    `mapfile -d '' -t dsh_e2b_env < ${quoteE2BShellArg(paths.environment)}`,
-    `"$dsh_e2b_rm" -f -- ${quoteE2BShellArg(paths.environment)}`,
-    `"$dsh_e2b_env_bin" -i -- "\${dsh_e2b_env[@]}" "$@" ${stdoutRedirect} ${stderrRedirect}`.trimEnd(),
-    'dsh_e2b_status=$?',
-    `printf '%s\\n' "$dsh_e2b_status" > ${quoteE2BShellArg(paths.status)}`,
+    'abh_e2b_pgid="$("$abh_e2b_ps" -o pgid= -p "$$" | "$abh_e2b_tr" -d " ")"',
+    `printf '%s\\n' "$abh_e2b_pgid" > ${quoteE2BShellArg(paths.pid)}`,
+    `mapfile -d '' -t abh_e2b_env < ${quoteE2BShellArg(paths.environment)}`,
+    `"$abh_e2b_rm" -f -- ${quoteE2BShellArg(paths.environment)}`,
+    `"$abh_e2b_env_bin" -i -- "\${abh_e2b_env[@]}" "$@" ${stdoutRedirect} ${stderrRedirect}`.trimEnd(),
+    'abh_e2b_status=$?',
+    `printf '%s\\n' "$abh_e2b_status" > ${quoteE2BShellArg(paths.status)}`,
     'wait',
-    'exit "$dsh_e2b_status"',
+    'exit "$abh_e2b_status"',
   ].join('\n')
   const argv = spec.argv.map(quoteE2BShellArg).join(' ')
   const bootstrap = [
-    `mapfile -d '' -t dsh_e2b_env < ${quoteE2BShellArg(paths.environment)}`,
-    'dsh_e2b_env_bin="$(command -v env)"',
-    'dsh_e2b_setsid="$(command -v setsid)"',
-    'dsh_e2b_bash="$(command -v bash)"',
-    'dsh_e2b_node="$(command -v node)"',
-    'dsh_e2b_ps="$(command -v ps)"',
-    'dsh_e2b_tr="$(command -v tr)"',
-    'dsh_e2b_tee="$(command -v tee)"',
-    'dsh_e2b_head="$(command -v head)"',
-    'dsh_e2b_rm="$(command -v rm)"',
-    'for dsh_e2b_tool in "$dsh_e2b_env_bin" "$dsh_e2b_setsid" "$dsh_e2b_bash" "$dsh_e2b_node" "$dsh_e2b_ps" "$dsh_e2b_tr" "$dsh_e2b_tee" "$dsh_e2b_head" "$dsh_e2b_rm"; do',
-    '  [[ "$dsh_e2b_tool" == /* && -x "$dsh_e2b_tool" ]] || exit 125',
+    `mapfile -d '' -t abh_e2b_env < ${quoteE2BShellArg(paths.environment)}`,
+    'abh_e2b_env_bin="$(command -v env)"',
+    'abh_e2b_setsid="$(command -v setsid)"',
+    'abh_e2b_bash="$(command -v bash)"',
+    'abh_e2b_node="$(command -v node)"',
+    'abh_e2b_ps="$(command -v ps)"',
+    'abh_e2b_tr="$(command -v tr)"',
+    'abh_e2b_tee="$(command -v tee)"',
+    'abh_e2b_head="$(command -v head)"',
+    'abh_e2b_rm="$(command -v rm)"',
+    'for abh_e2b_tool in "$abh_e2b_env_bin" "$abh_e2b_setsid" "$abh_e2b_bash" "$abh_e2b_node" "$abh_e2b_ps" "$abh_e2b_tr" "$abh_e2b_tee" "$abh_e2b_head" "$abh_e2b_rm"; do',
+    '  [[ "$abh_e2b_tool" == /* && -x "$abh_e2b_tool" ]] || exit 125',
     'done',
-    `exec "$dsh_e2b_env_bin" -i -- "\${dsh_e2b_env[@]}" "$dsh_e2b_setsid" --wait -- "$dsh_e2b_bash" -c ${quoteE2BShellArg(inner)} abh-e2b "$dsh_e2b_env_bin" "$dsh_e2b_node" "$dsh_e2b_ps" "$dsh_e2b_tr" "$dsh_e2b_tee" "$dsh_e2b_head" "$dsh_e2b_rm" ${argv}`,
+    `exec "$abh_e2b_env_bin" -i -- "\${abh_e2b_env[@]}" "$abh_e2b_setsid" --wait -- "$abh_e2b_bash" -c ${quoteE2BShellArg(inner)} abh-e2b "$abh_e2b_env_bin" "$abh_e2b_node" "$abh_e2b_ps" "$abh_e2b_tr" "$abh_e2b_tee" "$abh_e2b_head" "$abh_e2b_rm" ${argv}`,
   ].join('\n')
   return bootstrap
 }

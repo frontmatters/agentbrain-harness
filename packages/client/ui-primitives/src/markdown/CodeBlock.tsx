@@ -53,6 +53,8 @@ export function CodeBlock({ code, lang, className, copyLabel = 'Copy', copiedLab
   // shiki's output is a static span tree it generated from `code` (no user
   // HTML passes through), the sanctioned innerHTML consumption path per
   // shiki's own docs.
+      // Not XSS (Semgrep false positive): shiki output, escaped spans built from `code`
+      // nosemgrep: typescript.react.security.audit.react-dangerouslysetinnerhtml.react-dangerouslysetinnerhtml
       <div dangerouslySetInnerHTML={{ __html: html }} />
     )
 

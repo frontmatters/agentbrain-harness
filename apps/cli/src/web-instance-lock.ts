@@ -5,22 +5,40 @@
  * offers to stop it before starting here (the default), or to start on the next
  * free port instead. It stops repeat starts from silently stacking servers that
  * serve stale bundles from different ports.
+ *
+ * The lock records only pid and port, never the browser launch token. The
+ * token is a per-process credential that `abh web` prints at startup; writing
+ * it under the Harness home would hand it to every same-user process,
+ * including agent commands, that can read files there. Status lines therefore
+ * name the loopback origin the token URL uses (`127.0.0.1`, the cookie's
+ * authority), where a browser that already signed in keeps working, and point
+ * to the printed URL for a fresh sign-in.
  * @module @agentbrain-harness/abh/web-instance-lock
  */
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { dirname, join } from 'node:path'
-import { resolveDshHome } from '@agentbrain-harness/home-paths'
+import { resolveAbhHome } from '@agentbrain-harness/home-paths'
 
 /** The `abh web` default listen port; mirrors the cmdline `webStartup.port ?? 3080`. */
 const DEFAULT_WEB_PORT = 3080
+
+/**
+ * Host of the URL `abh web` prints; browser cookies are bound to this
+ * authority, not `localhost`. Mirrors `LOOPBACK_HOST` in
+ * `@agentbrain-harness/web-app` rather than importing it: this guard runs
+ * before the profile boots and deliberately loads nothing beyond
+ * `home-paths`, while importing the web bundle would evaluate its whole module
+ * graph first.
+ */
+const WEB_URL_HOST = '127.0.0.1'
 
 /** The lock file name under the Harness home. */
 const WEB_LOCK_FILENAME = 'web.lock'
 
 /** Absolute path of the web single-instance lock. */
 export function webLockPath(): string {
-  return join(resolveDshHome(), WEB_LOCK_FILENAME)
+  return join(resolveAbhHome(), WEB_LOCK_FILENAME)
 }
 
 /** A recorded running web instance. */
@@ -145,13 +163,13 @@ export async function ensureSingleWebInstance(args: readonly string[], deps: Web
   const existing = readRunningInstance(deps)
   let bootArgs = [...args]
   if (existing !== undefined) {
-    const where = `PID ${existing.pid}, http://localhost:${existing.port}`
+    const where = `PID ${existing.pid}, http://${WEB_URL_HOST}:${existing.port}`
     if (deps.isTTY) {
       const answer = (await deps.ask(`abh web is already running (${where}). Stop it and start here? [Y/n] `)).trim().toLowerCase()
       if (answer === 'n' || answer === 'no') {
         const port = await nextFreePort(parseWebPort(bootArgs), deps)
         bootArgs = withWebPort(bootArgs, port)
-        deps.log(`Left the existing instance running; starting on http://localhost:${port} instead.`)
+        deps.log(`Left the existing instance running; starting on port ${port} instead. Open the sign-in URL this instance prints.`)
       } else {
         await stopRunningInstance(existing.pid, deps)
         deps.log(`Stopped the existing web instance (PID ${existing.pid}).`)
@@ -159,7 +177,7 @@ export async function ensureSingleWebInstance(args: readonly string[], deps: Web
     } else {
       const port = await nextFreePort(parseWebPort(bootArgs), deps)
       bootArgs = withWebPort(bootArgs, port)
-      deps.log(`abh web already running (${where}); starting on http://localhost:${port} instead (no terminal to confirm a stop).`)
+      deps.log(`abh web already running (${where}); starting on port ${port} instead (no terminal to confirm a stop). Open the sign-in URL this instance prints.`)
     }
   }
   writeInstanceLock(parseWebPort(bootArgs), deps)

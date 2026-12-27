@@ -14,6 +14,7 @@ import { SessionId } from '@agentbrain-harness/session'
 import type SubagentRuntime from '@agentbrain-harness/subagent'
 import type { SubagentRunEndInfo } from '@agentbrain-harness/subagent'
 import * as LlmDeepSeek from '@agentbrain-harness/llm-deepseek'
+import * as LlmPiAi from '@agentbrain-harness/llm-pi-ai'
 import type {
   InitializeParams,
   InitializeResult,
@@ -24,6 +25,31 @@ import type {
   SubagentFinishedNotification,
   SubagentStartedNotification,
 } from '@agentbrain-harness/sdk-protocol'
+
+/**
+ * The provider-neutral route an SDK session uses unless it names another. Same
+ * name and shape as the base bundle's `default` route: a bring-your-own
+ * OpenAI-compatible endpoint set through `ABH_LLM_BASE_URL`, `ABH_LLM_API_KEY`
+ * and `ABH_LLM_MODEL`, so no vendor is selected by default.
+ */
+export const DEFAULT_SDK_PROVIDER = 'default'
+
+/**
+ * The `llm-pi-ai` profile mounted for an unowned {@link DEFAULT_SDK_PROVIDER}
+ * route, mirroring the base bundle's `default` route.
+ * @param model - model id requested by the SDK handshake; the route serves exactly that model.
+ * @returns the `providers` entry for the route.
+ */
+function defaultRouteProfile(model: string): Record<string, unknown> {
+  return {
+    displayName: 'Custom (OpenAI-compatible)',
+    api: 'openai-completions',
+    baseURL: 'https://api.openai.com/v1',
+    baseURLEnv: 'ABH_LLM_BASE_URL',
+    apiKeyEnv: 'ABH_LLM_API_KEY',
+    models: [{ id: model }],
+  }
+}
 
 interface SessionRecord {
   handle: AgentHandle
@@ -52,8 +78,8 @@ function successStatus(reason: string, options: HarnessSdkJsonRpcServerOptions):
  */
 export class HarnessSdkJsonRpcServer {
   private cwd = process.cwd()
-  private provider = 'deepseek-official'
-  private model = 'deepseek-official'
+  private provider = DEFAULT_SDK_PROVIDER
+  private model = ''
   private maxTokens: number | undefined
   private llmFiber: { dispose(): Promise<void> } | undefined
   private readonly sessions = new Map<string, SessionRecord>()
@@ -104,7 +130,9 @@ export class HarnessSdkJsonRpcServer {
   }
 
   /**
-   * Configure the SDK route, mounting the DeepSeek fallback only when unowned.
+   * Configure the SDK route. A registered adapter wins; an unowned `default`
+   * route mounts `llm-pi-ai` with the provider-neutral profile, and an unowned
+   * `deepseek-official` route mounts the native DeepSeek adapter.
    * @param params - SDK handshake parameters.
    * @returns server identity for the handshake.
    */
@@ -118,8 +146,19 @@ export class HarnessSdkJsonRpcServer {
     this.model = params.model
     this.maxTokens = params.maxTokens
     if (!this.hasAdapterFor(this.provider)) {
-      if (this.provider !== 'deepseek-official') throw new Error(`no adapter registered for provider "${this.provider}"`)
-      this.llmFiber = await this.ctx.plugin(LlmDeepSeek, {})
+      if (this.provider === DEFAULT_SDK_PROVIDER) {
+        // A second llm-pi-ai instance would collide with the one already
+        // mounted on every catalog directory entry, so a composition that owns
+        // pi-ai must declare the route itself.
+        if (this.ctx.get('llm')?.listConfigurableProviders().some(entry => entry.settingsNs === LlmPiAi.name) === true) {
+          throw new Error(`no adapter registered for provider "${this.provider}"; the composition mounts llm-pi-ai, so declare a "${DEFAULT_SDK_PROVIDER}" route in its providers`)
+        }
+        this.llmFiber = await this.ctx.plugin(LlmPiAi, { providers: { [DEFAULT_SDK_PROVIDER]: defaultRouteProfile(this.model) } })
+      } else if (this.provider === 'deepseek-official') {
+        this.llmFiber = await this.ctx.plugin(LlmDeepSeek, {})
+      } else {
+        throw new Error(`no adapter registered for provider "${this.provider}"`)
+      }
     }
     return { serverInfo: { name: 'agentbrain-harness-sdk-runtime', version: '0.0.1' } }
   }

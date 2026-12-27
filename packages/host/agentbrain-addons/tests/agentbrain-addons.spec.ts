@@ -1,7 +1,7 @@
 import { chmod, mkdir, mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { describe, expect, it, afterEach } from 'vitest'
+import { describe, expect, it, afterEach, vi } from 'vitest'
 import { Context } from '@agentbrain-harness/cordis'
 import { AgentbrainAddonsGateway, parseAddonId } from '../src/index.ts'
 
@@ -158,6 +158,24 @@ describe('addon operations', () => {
     expect(await gateway.test('youtube-digest')).toEqual({ id: 'youtube-digest', ok: true, detail: 'test ok' })
     expect(await gateway.check('bad-addon')).toEqual({ id: 'bad-addon', ok: false, detail: 'boom' })
     expect(await gateway.test('bad-addon')).toEqual({ id: 'bad-addon', ok: false, detail: 'boom' })
+  })
+
+  it('runs the addon manager without provider credentials from the harness', async () => {
+    vi.stubEnv('OPENAI_API_KEY', 'sk-parent')
+    vi.stubEnv('ABH_LLM_API_KEY', 'sk-harness')
+    vi.stubEnv('ABH_LLM_MODEL', 'chat')
+    vi.stubEnv('KIMI_OAUTH_HOST', 'auth.example')
+    vi.stubEnv('ADDON_ENV_PROBE', 'visible')
+    try {
+      const gateway = await scriptGateway('#!/bin/bash\ncompgen -e | tr "\\n" " "\n')
+      const { detail } = await gateway.check('youtube-digest')
+      const names = detail.split(' ')
+      expect(names.filter(name => /_API_KEY$|^ABH_LLM_|_OAUTH_HOST$/i.test(name))).toEqual([])
+      expect(names).toContain('ADDON_ENV_PROBE')
+      expect(names).toContain('PATH')
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 
   it('enables and disables an addon, throwing on failure', async () => {

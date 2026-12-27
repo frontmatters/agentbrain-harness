@@ -263,3 +263,67 @@
   text-decoration: underline var(--ab-web-alias-state-business-primary);
   text-underline-offset: 3px;
 }
+
+/* Click-to-load placeholder for an untrusted remote image (RemoteImage.tsx):
+   a bordered chip on the image's own surface, alt text over the host line.
+   Touch-sized on coarse pointers and narrow viewports. */
+.remoteImage {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  min-height: 36px;
+  margin: 0;
+  padding: 6px 12px;
+  border: 1px solid var(--ab-web-alias-border-l2);
+  border-radius: 8px;
+  background: var(--ab-web-alias-bg-base);
+  font: inherit;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ab-web-alias-label-primary);
+  text-align: start;
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+.remoteImage:hover {
+  background: var(--ab-web-alias-interactive-bg-hover);
+}
+
+.remoteImage:focus {
+  outline: none;
+}
+
+/* The transparent outline is invisible normally but becomes a real outline
+   in forced-colors mode, where the box-shadow ring is dropped. */
+.remoteImage:focus-visible {
+  outline: 2px solid transparent;
+  box-shadow: 0 0 0 2px var(--ab-web-alias-state-business-primary);
+}
+
+.remoteImageIcon {
+  flex: none;
+  color: var(--ab-web-alias-label-tertiary);
+}
+
+.remoteImageText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.remoteImageAlt,
+.remoteImageLabel {
+  overflow-wrap: anywhere;
+}
+
+.remoteImageLabel {
+  color: var(--ab-web-alias-label-tertiary);
+}
+
+@media (pointer: coarse), (max-width: 640px) {
+  .remoteImage {
+    min-height: 44px;
+  }
+}

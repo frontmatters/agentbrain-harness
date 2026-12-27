@@ -3,11 +3,16 @@
  * fallback seat: serves the built frontend directory with the semantics the
  * Web shell locked at step1 — traversal outside the dist root is 403, any
  * miss falls back to index.html with HTTP 200 (SPA routing), unknown
- * extensions ship as octet-stream, non-GET/HEAD is 405. Every index response
- * runs through the webserver's registered index taps (boot-manifest
- * injection). The dist location is workspace knowledge of the composing
- * application, so `distIndex` is typically supplied through a `!!js`
- * expression, never hardcoded by a deployment.
+ * extensions ship as octet-stream, non-GET/HEAD is 405. Every index response,
+ * including the SPA fallback, first passes Connection's browser
+ * authentication, then the webserver's registered index taps (boot-manifest
+ * injection). Public without a session are the non-index files of the built
+ * dist (scripts, styles, fonts, images, the web manifest) and the
+ * `/plugins/<id>/client.js` bundles. The `/plugins/events` HMR channel, the
+ * index, and every `/api` route need the browser session. The dist location
+ * is workspace knowledge of the composing application, so `distIndex` is
+ * typically supplied through a `!!js` expression, never hardcoded by a
+ * deployment.
  * @module @agentbrain-harness/host-frontend-static
  */
 
@@ -16,13 +21,14 @@ import { readFile } from 'node:fs/promises'
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path'
 import type { Context } from '@agentbrain-harness/cordis'
 import z from '@agentbrain-harness/schemastery'
+import type {} from '@agentbrain-harness/client-connection'
 import type {} from '@agentbrain-harness/host-webserver'
 
 /** Stable Cordis plugin name. */
 export const name = 'frontend-static'
 
-/** Service required before the fallback seat can be claimed. */
-export const inject = ['webServer']
+/** Services required before the authenticated fallback seat can be claimed. */
+export const inject = ['webServer', 'connection']
 
 /** Plugin config: the dist anchor. */
 export interface Config {
@@ -45,16 +51,29 @@ const MIME: Record<string, string> = {
 }
 
 /**
+ * Framing refusal on every HTML response. The shell carries approval and
+ * permission controls, so a foreign page that frames it could trick a click
+ * (clickjacking); the shell itself never frames its own pages.
+ */
+const NO_FRAMING = {
+  'content-security-policy': "frame-ancestors 'none'",
+  'x-frame-options': 'DENY',
+}
+
+/**
  * Serve one GET/HEAD static request from the dist root.
  * @param pathname - decoded URL pathname of the request.
  * @param res - the node:http response to write.
  * @param distRoot - absolute dist root directory (resolved by the caller).
  * @param distIndex - absolute path of index.html inside distRoot.
+ * @param authorizeIndex - authenticates an index response before its bytes are
+ * read; on false it has already written the redirect or 401.
  * @param renderIndex - produces the index.html body (index-tap injection) for
  * `/` and every SPA fallback.
  */
 export async function serveStatic(
   pathname: string, res: ServerResponse, distRoot: string, distIndex: string,
+  authorizeIndex: () => boolean,
   renderIndex: () => Promise<string>,
 ): Promise<void> {
   const target = resolve(normalize(join(distRoot, pathname)))
@@ -67,8 +86,9 @@ export async function serveStatic(
     return
   }
   const serveIndex = async (): Promise<void> => {
+    if (!authorizeIndex()) return
     const body = await renderIndex()
-    res.writeHead(200, { 'content-type': MIME['.html'] })
+    res.writeHead(200, { 'content-type': MIME['.html'], ...NO_FRAMING })
     res.end(body)
   }
   if (target === distRoot || target === distIndex) {
@@ -105,6 +125,13 @@ export function apply(ctx: Context, config: Config): void {
     }
     /* v8 ignore next -- node:http always sets url on server requests */
     const rawPath = new URL(req.url ?? '/', 'http://x').pathname
-    await serveStatic(decodeURIComponent(rawPath), res, distRoot, distIndex, renderIndex)
+    await serveStatic(
+      decodeURIComponent(rawPath),
+      res,
+      distRoot,
+      distIndex,
+      () => ctx.connection.authorizeIndex(req, res),
+      renderIndex,
+    )
   }), 'frontend-static: fallback seat')
 }

@@ -17,7 +17,7 @@
 //   diff -r <recorded fixtures> <this branch's fixtures>   # byte-identical
 import { cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { MarkdownText } from '@agentbrain-harness/client-ui-primitives'
+import { MarkdownImagePolicyProvider, MarkdownText } from '@agentbrain-harness/client-ui-primitives'
 
 afterEach(cleanup)
 
@@ -62,9 +62,19 @@ function serializeChildren(element: Element, indent: string, inPre: boolean): st
   return out
 }
 
+// The corpus images all live on example.com. Trusting it pins the direct
+// <img> arm to the recorded fixtures; untrusted hosts render a click-to-load
+// placeholder instead (security audit 2026-12), covered by
+// markdown-remote-images.client.spec.tsx rather than by these fixtures.
+const TRUST_EXAMPLE = { trustedHosts: ['example.com'] }
+
 /** Render one markdown source through MarkdownText and serialize the DOM. */
 function renderCase(text: string, streaming: boolean): string {
-  const { container, unmount } = render(<MarkdownText text={text} streaming={streaming} />)
+  const { container, unmount } = render(
+    <MarkdownImagePolicyProvider policy={TRUST_EXAMPLE}>
+      <MarkdownText text={text} streaming={streaming} />
+    </MarkdownImagePolicyProvider>,
+  )
   const out = [...container.childNodes].map(child => serialize(child, '', false)).join('')
   unmount()
   return out

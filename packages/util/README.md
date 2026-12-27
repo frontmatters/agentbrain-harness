@@ -1,6 +1,6 @@
 # util/ — low-level shared utilities
 
-These zero-dependency packages provide small primitives shared by multiple capability families. Business semantics remain with each consuming capability.
+These packages provide small primitives shared by multiple capability families and depend on no harness package outside `util/` (`native-command` uses `launch-environment`'s child-environment scrub). Business semantics remain with each consuming capability.
 
 | Package | Role |
 |---|---|

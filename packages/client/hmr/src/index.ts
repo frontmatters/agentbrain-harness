@@ -9,7 +9,7 @@
  * chain stays idle.
  */
 import { statSync } from 'node:fs'
-import type { ServerResponse } from 'node:http'
+import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Context } from '@agentbrain-harness/cordis'
 import z from '@agentbrain-harness/schemastery'
 // Empty type imports carry the clientModuleHost/webServer Context merges.
@@ -24,8 +24,21 @@ export { EVENTS_ENDPOINT } from './events.ts'
 /** Cordis plugin name. */
 export const name = 'client-hmr'
 
-/** Required services: the web plugin table and the route registry. */
-export const inject = ['clientModules', 'webServer']
+/**
+ * Required services: the web plugin table, the route registry, and Connection,
+ * whose Host/Origin fence and browser session gate the events channel like
+ * every Host API route.
+ */
+export const inject = ['clientModules', 'webServer', 'connection']
+
+/**
+ * The Host Connection surface the events channel needs. Declared structurally:
+ * this package is typechecked in the Client program too, where importing the
+ * Host Connection would bring in its conflicting `connection` Context merge.
+ */
+interface ConnectionGate {
+  requestRejection(request: IncomingMessage): 401 | 403 | undefined
+}
 
 /** Plugin config, validated by the same-named schemastery schema. */
 export interface Config {
@@ -172,6 +185,16 @@ export function apply(ctx: Context, config: Config): void {
         if (req.method !== 'GET' && req.method !== 'HEAD') {
           res.writeHead(405)
           res.end()
+          return
+        }
+        // The first frame is the boot graph, which index.html only hands to a
+        // signed-in browser; a DNS-rebound page or an unauthenticated local
+        // client must not read it here instead. EventSource sends the
+        // same-origin session cookie.
+        const rejection = (ctx.get('connection') as unknown as ConnectionGate).requestRejection(req)
+        if (rejection !== undefined) {
+          res.writeHead(rejection, { 'content-type': 'text/plain; charset=utf-8' })
+          res.end(rejection === 401 ? 'unauthorized' : 'forbidden')
           return
         }
         connect(res)

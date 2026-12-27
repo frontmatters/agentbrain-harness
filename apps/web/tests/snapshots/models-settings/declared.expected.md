@@ -29,7 +29,8 @@
   - list:
     - listitem:
       - text: minimax-cn
-      - img "API key configured"
+      - img "Connected"
+      - button "Test minimax-cn connection": Test
       - button "Edit minimax-cn": Edit
       - button "Delete minimax-cn": Delete
     - listitem:

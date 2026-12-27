@@ -20,8 +20,11 @@
  */
 
 import { existsSync } from 'node:fs'
-import { isAbsolute, relative, sep } from 'node:path'
+import { realpath } from 'node:fs/promises'
+import { isAbsolute, relative, resolve, sep } from 'node:path'
 import type { Context } from '@agentbrain-harness/cordis'
+import { isSecretReadPath } from '@agentbrain-harness/sandbox'
+import type {} from '@agentbrain-harness/sandbox-policy'
 import { HarnessError } from '@agentbrain-harness/llm'
 import { ItemRetainer, TextRetainer } from '@agentbrain-harness/output-retention'
 import type { RetainedItems } from '@agentbrain-harness/output-retention'
@@ -276,6 +279,43 @@ export async function runRipgrep(
   }
   const text = completeStdout(toolName, stdout, rawOutputMaxBytes)
   return { stdout: text, noMatches: outcome.exitCode === 1, workdir }
+}
+
+/**
+ * The secret-read fence for spawn-backed search. `grep` runs ripgrep
+ * unconfined (a plain `ctx.subprocess` spawn), so without this a content
+ * search over the home directory would print lines of
+ * `$ABH_HOME/.credentials.yaml` that the confined shell and the file tools
+ * both refuse. When the composition mounts a sandbox policy and the calling
+ * session's mode is not `danger-full-access`, every reported path is
+ * canonicalized (symlinks resolved) and dropped when it lies under the shared
+ * deny list (`secretReadDenyPaths` in `@agentbrain-harness/sandbox`) or
+ * starts with a secret name prefix (`secretReadDenyPrefixes`: the
+ * `.credentials.yaml*` temp copies).
+ * @param ctx - the plugin context; consults the optional `sandboxPolicy` service.
+ * @param exec - the tool execution; its session selects the policy.
+ * @param workdir - the directory relative `rg` paths resolve against.
+ * @returns a predicate that is true for a path whose content must not be
+ *   shown, or `undefined` when no fence applies.
+ */
+export function secretPathFilter(
+  ctx: Context,
+  exec: ToolExecution,
+  workdir: string,
+): ((path: string) => Promise<boolean>) | undefined {
+  const policy = ctx.get('sandboxPolicy')
+  if (policy === undefined) return undefined
+  if (policy.resolve(exec.agent ? { session: exec.agent.session } : {}).mode === 'danger-full-access') return undefined
+  const verdicts = new Map<string, Promise<boolean>>()
+  return (path) => {
+    const absolute = resolve(workdir, path)
+    let verdict = verdicts.get(absolute)
+    if (verdict === undefined) {
+      verdict = realpath(absolute).catch(() => absolute).then(canonical => isSecretReadPath(canonical))
+      verdicts.set(absolute, verdict)
+    }
+    return verdict
+  }
 }
 
 /**

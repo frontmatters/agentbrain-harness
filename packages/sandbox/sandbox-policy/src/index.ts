@@ -18,6 +18,7 @@
  * @module @agentbrain-harness/sandbox-policy
  */
 
+import { homedir } from 'node:os'
 import { resolve as resolvePath } from 'node:path'
 import { Context, Service } from '@agentbrain-harness/cordis'
 import z from '@agentbrain-harness/schemastery'
@@ -28,6 +29,34 @@ import type {} from '@agentbrain-harness/system-prompt'
 import { effectiveSandboxMode } from './session-mode.ts'
 
 export { SANDBOX_MODES, effectiveSandboxMode, setSandboxMode } from './session-mode.ts'
+
+/**
+ * Host messages this plugin emits, keyed for translation (English is the
+ * source). `sandbox.workspace-is-home` fires once per session whose
+ * workspace root is the user's home directory: the deny lists keep the
+ * harness home, credential files and git hooks out of reach, but everything
+ * else in the home (shell startup files, `~/.gitconfig`, launch agents) is a
+ * writable root under `workspace-write`.
+ */
+export const SANDBOX_POLICY_MESSAGES = {
+  'sandbox.workspace-is-home':
+    'abh: session {sessionId} uses your home directory as its workspace; under workspace-write its confined commands can write '
+    + 'anywhere in your home (shell startup files, ~/.gitconfig, launch agents) except the harness home, credential files and git hooks. '
+    + 'Open a project directory as the workspace instead.',
+} as const
+
+/** A key of {@link SANDBOX_POLICY_MESSAGES}. */
+export type SandboxPolicyMessageKey = keyof typeof SANDBOX_POLICY_MESSAGES
+
+/**
+ * Render one keyed host message with `{name}` placeholders filled.
+ * @param key - the message key.
+ * @param values - placeholder values.
+ * @returns the rendered English message.
+ */
+export function sandboxPolicyMessage(key: SandboxPolicyMessageKey, values: Record<string, string>): string {
+  return SANDBOX_POLICY_MESSAGES[key].replaceAll(/\{(\w+)\}/gu, (whole, name: string) => values[name] ?? whole)
+}
 
 /** Resolve filesystem identity before lexical normalization can erase symlink-sensitive components. */
 function resolveWorkspaceRoot(path: string): string {
@@ -101,6 +130,8 @@ export class SandboxPolicyService extends Service {
   readonly defaultMode: SandboxMode
   /** The absolute `workspace-write` fallback root for calls without a session cwd. */
   readonly workspaceRoot: string
+  /** Sessions already warned that their workspace is the home directory (warn once per session). */
+  private readonly warnedHomeSessions = new Set<string>()
   constructor(ctx: Context, config: Config) {
     super(ctx, 'sandboxPolicy')
     // schemastery (static Config) already filled `mode`; the cast records that
@@ -134,11 +165,26 @@ export class SandboxPolicyService extends Service {
    */
   resolve(request: SandboxPolicyRequest = {}): SandboxExecutionPolicy {
     const { session } = request
+    const workspaceRoot = resolveWorkspaceRoot(session?.header.cwd ?? this.workspaceRoot)
+    if (session !== undefined) this.warnIfHomeWorkspace(String(session.id), workspaceRoot)
     return {
       mode: request.mode ?? (session === undefined ? undefined : this.overrideOf(session)) ?? this.defaultMode,
-      workspaceRoot: resolveWorkspaceRoot(session?.header.cwd ?? this.workspaceRoot),
+      workspaceRoot,
       ...session === undefined ? {} : { sessionId: session.id },
     }
+  }
+
+  /**
+   * Warn once per session whose workspace root IS the user's home directory
+   * (`sandbox.workspace-is-home`). Sessions resolve their workspace here
+   * before every enforcing capability call, so the first resolution is the
+   * session's start as far as confinement is concerned.
+   */
+  private warnIfHomeWorkspace(sessionId: string, workspaceRoot: string): void {
+    if (this.warnedHomeSessions.has(sessionId)) return
+    if (workspaceRoot !== resolveWorkspaceRoot(homedir())) return
+    this.warnedHomeSessions.add(sessionId)
+    this.ctx.logger.warn(sandboxPolicyMessage('sandbox.workspace-is-home', { sessionId }))
   }
 
   /**

@@ -1,7 +1,7 @@
 {
   "name": "@agentbrain-harness/session-stats",
   "description": "Whole-log conversation counts and wall times projection (sessionStats) for the agentBrain Harness",
-  "version": "0.1.0-rc.12",
+  "version": "0.1.2",
   "publishConfig": {
     "access": "public"
   },
@@ -41,22 +41,22 @@
   ],
   "license": "MIT",
   "peerDependencies": {
+    "@agentbrain-harness/cordis": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",
     "@agentbrain-harness/llm": "workspace:^",
     "@agentbrain-harness/session": "workspace:^",
-    "@agentbrain-harness/session-projection": "workspace:^",
-    "@agentbrain-harness/cordis": "workspace:^"
+    "@agentbrain-harness/session-projection": "workspace:^"
   },
   "dependencies": {
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@agentbrain-harness/cordis": "workspace:^",
     "@agentbrain-harness/cordis-plugin-include": "workspace:^",
     "@agentbrain-harness/cordis-plugin-loader": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",
     "@agentbrain-harness/llm": "workspace:^",
     "@agentbrain-harness/session": "workspace:^",
-    "@agentbrain-harness/session-projection": "workspace:^",
-    "@agentbrain-harness/cordis": "workspace:^"
+    "@agentbrain-harness/session-projection": "workspace:^"
   }
 }

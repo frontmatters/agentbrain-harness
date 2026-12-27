@@ -1,7 +1,7 @@
 {
   "name": "@agentbrain-harness/plan-mode",
   "description": "Logged per-agent plan mode with deployment guidance, a direct slash command, and a user-reviewed exit",
-  "version": "0.1.0-rc.12",
+  "version": "0.1.2",
   "publishConfig": {
     "access": "public"
   },
@@ -43,14 +43,14 @@
   "peerDependencies": {
     "@agentbrain-harness/agent": "workspace:^",
     "@agentbrain-harness/commands": "workspace:^",
+    "@agentbrain-harness/cordis": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",
     "@agentbrain-harness/llm": "workspace:^",
     "@agentbrain-harness/session": "workspace:^",
     "@agentbrain-harness/session-projection": "workspace:^",
     "@agentbrain-harness/system-prompt": "workspace:^",
     "@agentbrain-harness/tools": "workspace:^",
-    "@agentbrain-harness/user-questions": "workspace:^",
-    "@agentbrain-harness/cordis": "workspace:^"
+    "@agentbrain-harness/user-questions": "workspace:^"
   },
   "peerDependenciesMeta": {
     "@agentbrain-harness/commands": {
@@ -58,20 +58,20 @@
     }
   },
   "dependencies": {
-    "zod": "^4.4.3"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@agentbrain-harness/agent": "workspace:^",
     "@agentbrain-harness/agent-loop": "workspace:^",
     "@agentbrain-harness/code-runtime": "workspace:^",
     "@agentbrain-harness/commands": "workspace:^",
+    "@agentbrain-harness/cordis": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",
     "@agentbrain-harness/llm": "workspace:^",
     "@agentbrain-harness/session": "workspace:^",
     "@agentbrain-harness/session-projection": "workspace:^",
     "@agentbrain-harness/system-prompt": "workspace:^",
     "@agentbrain-harness/tools": "workspace:^",
-    "@agentbrain-harness/user-questions": "workspace:^",
-    "@agentbrain-harness/cordis": "workspace:^"
+    "@agentbrain-harness/user-questions": "workspace:^"
   }
 }

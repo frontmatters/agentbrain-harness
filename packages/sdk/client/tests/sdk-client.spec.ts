@@ -9,9 +9,9 @@ import { mkdir, mkdtemp, readFile, realpath, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { isAbsolute, join, relative, resolve as resolvePath } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  DeepSeekHarness,
+  AgentBrainHarness,
   HarnessClient,
   HarnessSession,
   JsonRpcResponseError,
@@ -41,8 +41,8 @@ function fakeLaunch(env: Record<string, string> = {}, extra: LaunchOverrides = {
   }
 }
 
-function harnessWith(env: Record<string, string> = {}, extra: LaunchOverrides = {}): DeepSeekHarness {
-  const harness = new DeepSeekHarness({ launch: fakeLaunch(env, extra) })
+function harnessWith(env: Record<string, string> = {}, extra: LaunchOverrides = {}): AgentBrainHarness {
+  const harness = new AgentBrainHarness({ launch: fakeLaunch(env, extra) })
   cleanups.push(() => harness.close())
   return harness
 }
@@ -53,7 +53,7 @@ async function tempDir(prefix: string): Promise<string> {
   return dir
 }
 
-describe('DeepSeekHarness', () => {
+describe('AgentBrainHarness', () => {
   it('ignores notifications that precede the submitted message receipt', async () => {
     const notifications = [
       { method: 'session.status', params: { sessionId: 'owned', status: 'running' } },
@@ -102,7 +102,7 @@ describe('DeepSeekHarness', () => {
           async * [Symbol.asyncIterator]() {},
         }),
       },
-    } as unknown as DeepSeekHarness
+    } as unknown as AgentBrainHarness
 
     const result = await new HarnessSession(harness, 'owned').run('go')
 
@@ -150,7 +150,7 @@ describe('DeepSeekHarness', () => {
   it('sends the configured cwd/provider/model/maxTokens in the handshake exactly once', async () => {
     const dir = await tempDir('sdk-client-init-')
     const recordFile = join(dir, 'init.jsonl')
-    const harness = new DeepSeekHarness({
+    const harness = new AgentBrainHarness({
       launch: fakeLaunch({ FAKE_RECORD_INIT: recordFile }),
       cwd: dir,
       provider: 'custom-provider',
@@ -170,6 +170,25 @@ describe('DeepSeekHarness', () => {
     }])
   })
 
+  it.each([
+    ['a trimmed ABH_LLM_MODEL', '  env-model  ', 'env-model'],
+    ['gpt-5 for a blank ABH_LLM_MODEL', '   ', 'gpt-5'],
+  ])('defaults the handshake to the neutral default route with %s', async (_label, configured, model) => {
+    const dir = await tempDir('sdk-client-default-model-')
+    const recordFile = join(dir, 'init.jsonl')
+    vi.stubEnv('ABH_LLM_MODEL', configured)
+    try {
+      const harness = new AgentBrainHarness({ launch: fakeLaunch({ FAKE_RECORD_INIT: recordFile }), cwd: dir })
+      cleanups.push(() => harness.close())
+      await harness.start()
+      await harness.close()
+    } finally {
+      vi.unstubAllEnvs()
+    }
+    const records = (await readFile(recordFile, 'utf8')).trim().split('\n').map(line => JSON.parse(line) as object)
+    expect(records).toEqual([{ cwd: dir, provider: 'default', model }])
+  })
+
   it('resolves a relative launch cwd to an absolute workspace before the handshake', async () => {
     // vitest workers forbid chdir, so derive a RELATIVE path from the real
     // process cwd to a temp worker dir; resolution is lexical either way.
@@ -180,7 +199,7 @@ describe('DeepSeekHarness', () => {
     await mkdir(inner)
     const relativeCwd = relative(process.cwd(), inner)
     expect(isAbsolute(relativeCwd)).toBe(false)
-    const harness = new DeepSeekHarness({
+    const harness = new AgentBrainHarness({
       launch: fakeLaunch({ FAKE_RECORD_INIT: recordFile, FAKE_ECHO_CWD_IN_INIT: '1' }, { cwd: relativeCwd }),
     })
     cleanups.push(() => harness.close())
@@ -230,15 +249,23 @@ describe('DeepSeekHarness', () => {
   })
 
   it('supports await using disposal', async () => {
-    let captured: DeepSeekHarness
+    let captured: AgentBrainHarness
     {
-      await using harness = new DeepSeekHarness({ launch: fakeLaunch() })
+      await using harness = new AgentBrainHarness({ launch: fakeLaunch() })
       captured = harness
       const result = await harness.run('scoped')
       expect(result.finalResponse).toBe('hello from fake runtime')
     }
     // After scope exit the runtime is closed: reuse fails loudly.
     await expect(captured.run('after')).rejects.toThrow(TransportClosedError)
+  })
+})
+
+describe('deprecated upstream alias', () => {
+  it('exports the published rc class name as the current class', async () => {
+    const sdk = await import('@agentbrain-harness/sdk-client')
+    // oxlint-disable-next-line typescript/no-deprecated -- the deprecated alias itself is the subject
+    expect(sdk.DeepSeekHarness).toBe(sdk.AgentBrainHarness) // rebrand:keep
   })
 })
 

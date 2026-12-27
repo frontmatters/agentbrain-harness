@@ -17,10 +17,11 @@
     - img
     - text: workspace
   - treeitem "New Session" [selected]
+- button "What's new (unread)": What's new
 - button "Settings":
   - img
   - text: Settings
-- text: Every session starts with a head start. Preview
+- text: {{hero-headline}} Preview
 - button "Choose workspace":
   - img
   - text: workspace

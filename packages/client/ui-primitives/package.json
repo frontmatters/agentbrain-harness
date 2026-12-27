@@ -1,7 +1,7 @@
 {
   "name": "@agentbrain-harness/client-ui-primitives",
   "description": "Pure React atoms for the abh web UI: controls, icons, markdown, and JSON inspectors (zero cordis)",
-  "version": "0.1.0-rc.12",
+  "version": "0.1.2",
   "publishConfig": {
     "access": "public"
   },
@@ -31,7 +31,7 @@
     "@types/mdast": "^4.0.4",
     "anser": "^2.3.5",
     "clsx": "^2.0.0",
-    "katex": "^0.16.47",
+    "katex": "^0.18.11",
     "mdast-util-from-markdown": "^2.0.3",
     "mdast-util-gfm": "^3.1.0",
     "mdast-util-math": "^3.0.0",
@@ -49,10 +49,10 @@
     "shiki": "^4.3.1"
   },
   "devDependencies": {
+    "@agentbrain-harness/cordis": "workspace:^",
     "@agentbrain-harness/invariants": "workspace:^",
     "@types/react": "~18.3.1",
-    "@types/react-dom": "~18.3.0",
-    "@agentbrain-harness/cordis": "workspace:^"
+    "@types/react-dom": "~18.3.0"
   },
   "files": [
     "lib/index.js",
@@ -61,7 +61,7 @@
     "lib/types/**/*.d.ts"
   ],
   "peerDependencies": {
-    "@agentbrain-harness/invariants": "workspace:^",
-    "@agentbrain-harness/cordis": "workspace:^"
+    "@agentbrain-harness/cordis": "workspace:^",
+    "@agentbrain-harness/invariants": "workspace:^"
   }
 }

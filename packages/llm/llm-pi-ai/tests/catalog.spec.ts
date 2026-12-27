@@ -325,6 +325,16 @@ describe('hand-declared providers', () => {
     },
   )
 
+  it('serves google-generative-ai: Gemini takes a key and an endpoint, which a profile carries', () => {
+    // google-vertex stays refused above (ADC and a project); the Generative
+    // Language API authenticates like every other key-and-endpoint route.
+    expect(supportedProtocols()).toContain('google-generative-ai')
+    expect(() => buildProvider({
+      provider: 'acme-gemini', displayName: 'Acme Gemini', api: 'google-generative-ai',
+      baseURL: 'https://generativelanguage.googleapis.com/v1beta', models: [], namesCredential: true,
+    })).not.toThrow()
+  })
+
   it('rejects a protocol this build cannot serve, and a route that names none', () => {
     const spec = { provider: 'acme-gateway', displayName: 'Acme Gateway', models: [], namesCredential: true }
     expect(() => buildProvider({ ...spec, api: 'quantum-telepathy' }))

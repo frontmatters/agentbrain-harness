@@ -18,6 +18,9 @@ import type { CodeRuntime } from '@agentbrain-harness/code-runtime'
 // Type-only: makes `ctx.get('approval')` resolve to the ApprovalService
 // augmentation. The seam stays optional at runtime — see `serviceAsk`.
 import type {} from '@agentbrain-harness/user-approval'
+// Type-only: makes `ctx.get('sandboxPolicy')` resolve to the SandboxPolicyService
+// augmentation. The policy stays optional at runtime — see `run_code`'s approval.
+import type {} from '@agentbrain-harness/sandbox-policy'
 import type { ToolCallView, ToolResultView } from './presentation.ts'
 import { assertSupportedJsonSchema, validateJsonSchemaValue } from './json-schema.ts'
 import type { JsonSchemaNode } from './json-schema.ts'
@@ -463,7 +466,9 @@ export interface ToolRuntimeScheduler {
  * Scheduler entry point omitted from the generated named service API.
  * @internal
  */
-export const TOOL_RUNTIME_SCHEDULER: unique symbol = Symbol('@agentbrain-harness/tools.scheduler')
+// Use the global symbol registry so independently bundled copies of this package
+// still address the same scheduler property on a ToolRuntime instance.
+export const TOOL_RUNTIME_SCHEDULER: unique symbol = Symbol.for('@agentbrain-harness/tools.scheduler')
 
 /** Canonical error code for cancellation after a tool body was invoked. */
 export const TOOL_ABORTED = 'ABORTED'
@@ -928,6 +933,10 @@ export class ToolRuntime extends Service {
       peekRuntime: () => this.ctx.get('codeRuntime'),
       maxParallel: this.maxParallelSubCalls,
       shapeDispatchLog: dispatch => this.shapeDispatchLog(dispatch),
+      // Read per call, like the approval seam in `serviceAsk`: both are
+      // optional compositions that may mount, unmount, or reload later.
+      peekSandboxPolicy: () => this.ctx.get('sandboxPolicy'),
+      peekApproval: () => this.ctx.get('approval'),
     })
     return this.codeTransport
   }

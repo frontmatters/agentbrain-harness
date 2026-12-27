@@ -204,6 +204,7 @@
       "@agentbrain-harness/client-ui-layout": ["./packages/client/ui-layout/src"],
       "@agentbrain-harness/client-ui-sidebar": ["./packages/client/ui-sidebar/src"],
       "@agentbrain-harness/client-ui-brand-official": ["./packages/client/ui-brand-official/src"],
+      "@agentbrain-harness/client-ui-whats-new": ["./packages/client/ui-whats-new/src"],
       "@agentbrain-harness/client-ui-conversation": ["./packages/client/ui-conversation/src"],
       "@agentbrain-harness/client-ui-tool": ["./packages/client/ui-tool/src"],
       "@agentbrain-harness/client-ui-deliverables": ["./packages/client/ui-deliverables/src"],

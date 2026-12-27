@@ -300,7 +300,7 @@ describe('bash tool', () => {
 
   it('surfaces spawn failures as isError', async () => {
     const ctx = await setup()
-    const result = await call(ctx, 'bash', { command: 'true', description: 'test command', workdir: '/nonexistent-dsh' })
+    const result = await call(ctx, 'bash', { command: 'true', description: 'test command', workdir: '/nonexistent-abh' })
     expect(result.isError).toBe(true)
     expect(text(result)).toMatch(/ENOENT/)
   })
@@ -1051,7 +1051,7 @@ describe('tool-owned UI presentation (presentCall / presentResult)', () => {
 })
 
 describe('the model-facing bash tool builds its request from named args only (no {...args} forward)', () => {
-  const recordingDshHome = join(spillDir, 'abh-home')
+  const recordingAbhHome = join(spillDir, 'abh-home')
 
   /**
    * Records every {@link ShellExecRequest} the consumer hands to `resolve()`, so a
@@ -1111,7 +1111,7 @@ describe('the model-facing bash tool builds its request from named args only (no
     }
     await ctx.plugin(LocalJobRegistry)
     await ctx.plugin(ToolTasks)
-    await ctx.plugin(BashEnvPlugin, { abhHome: recordingDshHome })
+    await ctx.plugin(BashEnvPlugin, { abhHome: recordingAbhHome })
     await ctx.plugin(RecordingBashExecutor)
     await ctx.plugin(ToolBash)
     return { ctx, bash: ctx.shell as RecordingBashExecutor }
@@ -1138,7 +1138,7 @@ describe('the model-facing bash tool builds its request from named args only (no
     })
 
     expect(bash.requests[0]?.abhEnv).toEqual({
-      ABH_HOME: recordingDshHome,
+      ABH_HOME: recordingAbhHome,
       ABH_SESSION_ID: 'request-fg',
       ABH_SESSION_JSONL: path,
       ABH_SHELL: '1',
@@ -1165,7 +1165,7 @@ describe('the model-facing bash tool builds its request from named args only (no
 
     expect(bash.requests[0]?.env).toBeUndefined()
     expect(bash.requests[0]?.abhEnv).toEqual({
-      ABH_HOME: recordingDshHome,
+      ABH_HOME: recordingAbhHome,
       ABH_SESSION_ID: 'request-bg',
       ABH_SESSION_JSONL: path,
       ABH_SHELL: '1',
@@ -1186,7 +1186,7 @@ describe('the model-facing bash tool builds its request from named args only (no
     })
 
     expect(bash.requests[0]?.abhEnv).toEqual({
-      ABH_HOME: recordingDshHome,
+      ABH_HOME: recordingAbhHome,
       ABH_SESSION_ID: 'request-id-only',
       ABH_SHELL: '1',
     })
@@ -1210,13 +1210,13 @@ describe('the model-facing bash tool builds its request from named args only (no
 
     expect(bash.requests.map(request => request.abhEnv)).toEqual([
       {
-        ABH_HOME: recordingDshHome,
+        ABH_HOME: recordingAbhHome,
         ABH_SESSION_ID: 'request-parent',
         ABH_SESSION_JSONL: ctx.sessionPersistence.locate(parent.session.header)?.path,
         ABH_SHELL: '1',
       },
       {
-        ABH_HOME: recordingDshHome,
+        ABH_HOME: recordingAbhHome,
         ABH_SESSION_ID: 'request-child',
         ABH_SESSION_JSONL: ctx.sessionPersistence.locate(child.session.header)?.path,
         ABH_SHELL: '1',
